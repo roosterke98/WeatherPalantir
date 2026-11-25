@@ -138,6 +138,12 @@ export default function AnalysisView({ meta }) {
   const cube = useFetch((signal) => api.cube({ ...baseParams, measures: cubeMeasures }, signal), [key, cubeMeasures.join()]);
   const conditions = useFetch((signal) => api.conditions({ ...baseParams, conditions: [] }, signal), [key]);
   const needsWind = measure.key === 'windDirection';
+  // A térképi széljelek az elemzés földrajzi szintjétől függetlenül mindig helyszínenként készülnek.
+  const mapWind = useFetch(
+    (signal) => api.cube({ ...baseParams, level: 'location', measures: ['windDirection', 'windSpeed'] }, signal),
+    [key],
+    { enabled: needsWind || mapSecondary?.key === 'windDirection' },
+  );
   const windRose = useFetch((signal) => api.windRose(baseParams, signal), [key], { enabled: tab === 'measure' && (needsWind || extra?.kind === 'rose') });
 
   const tableKey = state.tableMeasures.join();
@@ -284,7 +290,8 @@ export default function AnalysisView({ meta }) {
             geo={visibleGeo.geo}
             locations={visibleGeo.locations}
             cube={cube.data}
-            loading={cube.loading || mapGeo.loading}
+            windCube={mapWind.data}
+            loading={cube.loading || mapGeo.loading || mapWind.loading}
             level={state.level}
             period={currentPeriod}
             measure={measure}

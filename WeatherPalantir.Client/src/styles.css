@@ -503,3 +503,15 @@ input:focus-visible, select:focus-visible, button:focus-visible, li:focus-visibl
 .legend-item.faded { opacity: 0.4 !important; }
 .lit .line { stroke: var(--series); stroke-width: 3; opacity: 1; }
 .lit .bar { fill: var(--series); opacity: 1; }
+
+/* --- Szélirány a térképen: áramló nyílhegyek --- */
+.wind { pointer-events: none; }
+.wind-head { opacity: 0; animation: wind-flow var(--flow) linear infinite; animation-delay: calc(var(--flow) * var(--step) / -3); }
+@keyframes wind-flow {
+  0% { transform: translateY(var(--from)); opacity: 0; }
+  20%, 65% { opacity: 1; }
+  100% { transform: translateY(var(--to)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wind-head { animation: none; opacity: 1; transform: translateY(calc(var(--from) + (var(--to) - var(--from)) * (var(--step) + 1) / 3)); }
+}

@@ -7,14 +7,18 @@ import { formatPeriod, parsePeriod } from '../utils/time.js';
 import { useTheme } from '../utils/theme.js';
 import { memberKeyOf, POINT_LEVELS } from '../views/analysisState.js';
 
+const NO_ROWS = [];
+/** A széljel nyílhegye (+y irányba mutat). */
+const CHEVRON = 'M-5,-5 L0,0 L5,-5';
+
 /**
  * Színezett (choropleth) térkép a régiók határaival (dm.DimRegion → GeoJSON).
  *  - színezés (fill): a kiválasztott paraméter színskálán,
- *  - jel (glyph): szélirány esetén irányvonalak, csapadéknál buborékok,
+ *  - jel (glyph): szélirány esetén helyszínenként áramló nyilak (minden földrajzi szinten), csapadéknál buborékok,
  *  - a csúszka aktuális periódusának értékei jelennek meg, a színskála a teljes időszakra rögzített.
  */
 export default function ChoroplethMap({
-  geo, locations, cube, loading, level, period, measure, secondary, selectedRegions, selectedLocations = [], selectMode = false,
+  geo, locations, cube, windCube, loading, level, period, measure, secondary, selectedRegions, selectedLocations = [], selectMode = false,
   pickMode = false, picked = null, onPick, onRegionClick, onLocationClick,
 }) {
   const [wrapRef, width] = useWidth(640);
@@ -26,12 +30,20 @@ export default function ChoroplethMap({
   // Melyik paraméter színez és melyik rajzol jelet.
   const fillMeasure = measure.mapEncodings.includes('fill') ? measure : secondary;
   const glyphMeasure = fillMeasure === measure ? secondary : measure;
-  const speedArrows = fillMeasure?.colorScheme === 'wind' && glyphMeasure?.key === 'windDirection';
+  const showWind = glyphMeasure?.key === 'windDirection';
 
   const rows = cube?.level === level ? cube.rows : [];
   const rowsAtPeriod = useMemo(
     () => (period ? rows.filter((r) => r.period && +parsePeriod(r.period) === +period) : rows),
     [rows, period],
+  );
+
+  // A szélirány nem aggregálódik a földrajzi szinttel: mindig helyszínenként jelenik meg.
+  const windRows = showWind && windCube ? windCube.rows : NO_ROWS;
+  const maxWind = useMemo(() => d3.max(windRows, (r) => r.values.windSpeed) || 1, [windRows]);
+  const windByLocation = useMemo(
+    () => new Map(windRows.filter((r) => !period || (r.period && +parsePeriod(r.period) === +period)).map((r) => [r.memberKey, r.values])),
+    [windRows, period],
   );
 
   const theme = useTheme();
@@ -113,7 +125,7 @@ export default function ChoroplethMap({
       .duration(250)
       .attr('fill', (f) => (pointLevel ? noData : fillOf(rowForFeature(f))));
 
-    // --- Jelek (glyph): szélirány nyilak vagy csapadék buborékok ---
+    // --- Jelek (glyph): csapadék buborékok ---
     const anchor = (row) => {
       if (pointLevel) {
         // Város / település esetén a hozzá tartozó helyszínek vetített pontjainak súlypontja.
@@ -131,22 +143,7 @@ export default function ChoroplethMap({
     const glyphRows = glyphMeasure ? rowsAtPeriod.filter((r) => r.values[glyphMeasure.key] != null) : [];
     const gGlyph = svg.select('g.glyphs');
     gGlyph.selectAll('*').remove();
-    if (glyphMeasure?.key === 'windDirection') {
-      // Szélsebesség színezése mellett a nyíl hossza a sebességgel arányos, egyébként egységes.
-      const half = speedArrows
-        ? d3.scaleLinear([0, d3.max(rows, (r) => r.values[fillMeasure.key]) || 1], [7, 22]).clamp(true)
-        : () => 18;
-      for (const r of glyphRows) {
-        const p = anchor(r);
-        if (!p) continue;
-        const h = half(speedArrows ? r.values[fillMeasure.key] ?? 0 : 0);
-        const d = `M0,${-h} L0,${h} M-6,${h - 8} L0,${h} L6,${h - 8}`;
-        // A meteorológiai szélirány azt jelzi, honnan fúj; a nyíl a fújás irányába mutat.
-        const g = gGlyph.append('g').attr('transform', `translate(${p[0]},${p[1]}) rotate(${r.values.windDirection + 180})`);
-        g.append('path').attr('class', 'arrow-halo').attr('d', d);
-        g.append('path').attr('class', 'arrow').attr('d', d);
-      }
-    } else if (glyphMeasure) {
+    if (glyphMeasure && !showWind) {
       const max = d3.max(rows, (r) => r.values[glyphMeasure.key]) || 1;
       const radius = d3.scaleSqrt([0, max], [0, 24]);
       for (const r of glyphRows) {
@@ -204,7 +201,9 @@ export default function ChoroplethMap({
           `<span class="muted">${l.regionName ?? ''}, ${l.countryName ?? ''}</span>`,
         ].filter(Boolean);
         if (row && level !== 'location') lines.push(`<span class="muted">${row.memberName} összesítve (${row.locationCount} helyszín)</span>`);
-        if (row) for (const m of [fillMeasure, glyphMeasure].filter(Boolean)) lines.push(`${m.label}: <b>${formatValue(row.values[m.key], m)}</b>`);
+        if (row) for (const m of [fillMeasure, showWind ? null : glyphMeasure].filter(Boolean)) lines.push(`${m.label}: <b>${formatValue(row.values[m.key], m)}</b>`);
+        const wind = windByLocation.get(String(l.locationKey));
+        if (wind?.windDirection != null) lines.push(`${glyphMeasure.label}: <b>${formatValue(wind.windDirection, glyphMeasure)}</b>`);
         lines.push(
           `<span class="muted">${
             pickMode
@@ -218,6 +217,22 @@ export default function ChoroplethMap({
       })
       .on('pointerleave', () => tip.style('opacity', 0));
 
+    // --- Szélirány: a helyszínek pontjaiból a fújás irányába áramló nyilak (a pontok felett) ---
+    // A nagyobb szélsebesség hosszabb és gyorsabb áramlást jelent.
+    const strength = d3.scaleSqrt([0, maxWind], [0, 1]).clamp(true);
+    const winds = locations.filter((l) => l.isActive && windByLocation.get(String(l.locationKey))?.windDirection != null);
+    const windOf = (l) => windByLocation.get(String(l.locationKey));
+    svg
+      .select('g.winds')
+      .selectAll('g.wind')
+      .data(winds, (l) => l.locationKey)
+      .join((enter) => enter.append('g').attr('class', 'wind').call(appendStream))
+      // A meteorológiai szélirány azt jelzi, honnan fúj; a nyilak a fújás irányába haladnak.
+      .attr('transform', (l) => `translate(${projection([l.longitude, l.latitude])}) rotate(${windOf(l).windDirection + 180})`)
+      .style('--from', `${core + 3}px`)
+      .style('--to', (l) => `${core + 15 + 22 * strength(windOf(l).windSpeed ?? 0)}px`)
+      .style('--flow', (l) => `${(3 - 1.8 * strength(windOf(l).windSpeed ?? 0)).toFixed(2)}s`);
+
     // --- A felvételre kiválasztott pont ---
     const gPick = svg.select('g.pick-marker');
     gPick.selectAll('*').remove();
@@ -230,8 +245,8 @@ export default function ChoroplethMap({
       }
     }
 
-    drawLegend(svg.select('g.legend'), width, height, color, fillMeasure, glyphMeasure, noData, speedArrows);
-  }, [geo, locations, rows, rowsAtPeriod, level, projection, fillMeasure, glyphMeasure, speedArrows, selectedRegions, selectedLocations, selectMode, pickMode, picked, onPick, width, height, onRegionClick, onLocationClick, wrapRef, theme]);
+    drawLegend(svg.select('g.legend'), width, height, color, fillMeasure, glyphMeasure, noData);
+  }, [geo, locations, rows, rowsAtPeriod, level, projection, fillMeasure, glyphMeasure, showWind, windByLocation, maxWind, selectedRegions, selectedLocations, selectMode, pickMode, picked, onPick, width, height, onRegionClick, onLocationClick, wrapRef, theme]);
 
   return (
     <div className={pickMode ? 'map-wrap picking' : selectMode ? 'map-wrap selecting' : 'map-wrap'} ref={wrapRef}>
@@ -254,12 +269,22 @@ export default function ChoroplethMap({
         <g className="regions" />
         <g className="glyphs" />
         <g className="locations" />
+        <g className="winds" />
         <g className="pick-marker" />
         <g className="legend" />
       </svg>
       <div ref={tipRef} className="tooltip" />
     </div>
   );
+}
+
+/** Egy helyszín áramló széljele: egymást követő nyílhegyek, amelyek a ponttól a fújás irányába futnak és elhalványulnak. */
+function appendStream(g) {
+  for (let i = 0; i < 3; i++) {
+    const head = g.append('g').attr('class', 'wind-head').style('--step', i);
+    head.append('path').attr('class', 'arrow-halo').attr('d', CHEVRON);
+    head.append('path').attr('class', 'arrow').attr('d', CHEVRON);
+  }
 }
 
 /** Földrajzi koordináta fokban, égtáj-betűvel (pl. 47.4979° É). */
@@ -281,7 +306,7 @@ export function showTip(tip, event, container, html) {
     .style('transform', flip ? 'translateX(-100%)' : 'none');
 }
 
-function drawLegend(g, width, height, color, fillMeasure, glyphMeasure, noData, speedArrows) {
+function drawLegend(g, width, height, color, fillMeasure, glyphMeasure, noData) {
   g.selectAll('*').remove();
   g.attr('transform', `translate(16, ${height + 8})`);
   let x = 0;
@@ -308,8 +333,8 @@ function drawLegend(g, width, height, color, fillMeasure, glyphMeasure, noData, 
   if (glyphMeasure) {
     const gl = g.append('g').attr('transform', `translate(${x},10)`);
     if (glyphMeasure.key === 'windDirection') {
-      gl.append('path').attr('class', 'arrow').attr('d', 'M0,0 L22,0 M16,-5 L22,0 L16,5');
-      gl.append('text').attr('class', 'legend-label').attr('x', 30).attr('y', 4).text(speedArrows ? 'Szélirány (a nyíl hossza a sebességgel arányos)' : 'Szélirány (fújás iránya)');
+      gl.append('g').attr('class', 'wind').attr('transform', 'rotate(-90)').style('--from', '0px').style('--to', '24px').style('--flow', '2s').call(appendStream);
+      gl.append('text').attr('class', 'legend-label').attr('x', 30).attr('y', 4).text('Szélirány helyszínenként (erősebb szél: hosszabb, gyorsabb)');
     } else {
       gl.append('circle').attr('class', 'bubble').attr('cx', 8).attr('cy', 0).attr('r', 8);
       gl.append('text').attr('class', 'legend-label').attr('x', 22).attr('y', 4).text(`${glyphMeasure.label} (buborék mérete)`);
