@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import * as d3 from 'd3';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { activeFocus, balanceColors } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
@@ -17,6 +18,7 @@ const MM = { unit: 'mm' };
  */
 export default function WaterBalanceChart({ cube, loading, order, focus, onFocus, onDrill }) {
   const theme = useTheme();
+  const wrapRef = useRef(null);
   const { panels, hidden, periods, extent } = useMemo(() => {
     const rows = (cube?.rows ?? []).filter((r) => r.period && r.values.waterBalance != null);
     const all = [...d3.group(rows, (r) => r.memberKey).entries()]
@@ -34,11 +36,13 @@ export default function WaterBalanceChart({ cube, loading, order, focus, onFocus
   const active = activeFocus(focus, panels);
   const grain = cube?.grain ?? 'day';
 
+  useSeriesHover(wrapRef);
+
   return (
-    <div className="chart-wrap">
+    <div className="chart-wrap" ref={wrapRef}>
       <div className="legend" role="list">
-        <span role="listitem" className="legend-item static"><span className="swatch" style={{ background: colors.surplus }} />Többlet (csapadék &gt; ET₀)</span>
-        <span role="listitem" className="legend-item static"><span className="swatch" style={{ background: colors.deficit }} />Hiány (csapadék &lt; ET₀)</span>
+        <span role="listitem" data-series="surplus" className="legend-item static"><span className="swatch" style={{ background: colors.surplus }} />Többlet (csapadék &gt; ET₀)</span>
+        <span role="listitem" data-series="deficit" className="legend-item static"><span className="swatch" style={{ background: colors.deficit }} />Hiány (csapadék &lt; ET₀)</span>
       </div>
       {loading && <div className="overlay-loading">Frissítés…</div>}
       {!loading && !panels.length && <div className="empty">Nincs adat a kijelölt szeletben.</div>}
@@ -94,6 +98,7 @@ function BalancePanel({ panel, periods, extent, grain, colors, showTitle, dim, o
             return (
               <rect
                 key={+p.period}
+                data-series={v < 0 ? 'deficit' : 'surplus'}
                 className={onDrill ? 'bar clickable' : 'bar'}
                 x={x(p.period) + gap / 2}
                 width={Math.max(1, slot - gap)}

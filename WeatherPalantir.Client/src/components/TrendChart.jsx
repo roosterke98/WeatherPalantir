@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { api } from '../api.js';
 import { useFetch } from '../hooks/useFetch.js';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { activeFocus, memberColor, mutedSeries } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
@@ -95,17 +96,18 @@ export default function TrendChart({ params, measure, range, order, onDrill, foc
 
     const line = d3.line().x((p) => x(p.year)).y((p) => y(p.y));
     for (const m of [...members].sort((a, b) => dim(b) - dim(a))) {
+      const own = g.append('g').attr('data-series', m.key).style('--series', m.color);
       if (m.fit && !dim(m)) {
         const [a, b] = [m.points[0].year, m.points[m.points.length - 1].year];
-        g.append('line')
+        own.append('line')
           .attr('class', 'trend-line')
           .attr('stroke', paint(m))
           .attr('x1', x(a)).attr('y1', y(m.fit.at(a)))
           .attr('x2', x(b)).attr('y2', y(m.fit.at(b)));
       }
-      g.append('path').attr('class', 'line').attr('opacity', dim(m) ? 0.45 : 1).attr('stroke', paint(m)).attr('d', line(m.points));
+      own.append('path').attr('class', 'line').attr('opacity', dim(m) ? 0.45 : 1).attr('stroke', paint(m)).attr('d', line(m.points));
       if (dim(m)) continue;
-      g.append('g')
+      own.append('g')
         .selectAll('circle')
         .data(m.points)
         .join('circle')
@@ -126,7 +128,7 @@ export default function TrendChart({ params, measure, range, order, onDrill, foc
         })
         .sort((a, b) => a.y - b.y);
       for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 14);
-      g.append('g').selectAll('text').data(labels).join('text').attr('class', 'direct-label').attr('x', (d) => d.x + 10).attr('y', (d) => d.y + 4).text((d) => d.m.name);
+      g.append('g').selectAll('text').data(labels).join('text').attr('class', 'direct-label').attr('data-series', (d) => d.m.key).attr('x', (d) => d.x + 10).attr('y', (d) => d.y + 4).text((d) => d.m.name);
     }
 
     const cross = g.append('line').attr('class', 'crosshair').attr('y1', 0).attr('y2', innerH).style('opacity', 0);
@@ -157,6 +159,8 @@ export default function TrendChart({ params, measure, range, order, onDrill, foc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, years, active, width, measure, mode, onDrill, wrapRef]);
 
+  useSeriesHover(wrapRef);
+
   if (!supported) return <div className="empty">A szélirányhoz nem készül trend – válassz másik paramétert.</div>;
 
   return (
@@ -179,6 +183,7 @@ export default function TrendChart({ params, measure, range, order, onDrill, foc
           {members.map((m) => (
             <button
               key={m.key}
+              data-series={m.key}
               role="listitem"
               className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
               aria-pressed={m.key === active}

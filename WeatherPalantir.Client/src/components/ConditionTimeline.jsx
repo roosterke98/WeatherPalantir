@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { api } from '../api.js';
 import { useFetch } from '../hooks/useFetch.js';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { categorical, isDark } from '../utils/colors.js';
 import { formatInt } from '../utils/format.js';
@@ -161,6 +162,7 @@ export default function ConditionTimeline({ params, paramsKey, selected, onToggl
       .data((s) => s.segs.filter((seg) => seg.v > 0))
       .join('rect')
       .attr('class', (seg) => (dimmed(seg.item) ? 'cond-seg dim' : 'cond-seg'))
+      .attr('data-series', (seg) => seg.item.id)
       .attr('fill', (seg) => seg.item.color)
       .attr('width', (seg) => Math.max(1, slot(seg.p) - (slot(seg.p) > 6 ? 2 : 0)))
       .attr('y', (seg) => y(seg.y1))
@@ -169,6 +171,8 @@ export default function ConditionTimeline({ params, paramsKey, selected, onToggl
       .on('click', (_, seg) => activate(seg.item));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, width, grain, selected, wrapRef]);
+
+  useSeriesHover(wrapRef);
 
   const { items, periods } = model;
 
@@ -211,6 +215,7 @@ export default function ConditionTimeline({ params, paramsKey, selected, onToggl
             return (
               <button
                 key={item.id}
+                data-series={item.id}
                 role="listitem"
                 className={`legend-item${clickable ? '' : ' static'}${dimmed(item) ? ' dim' : ''}`}
                 onClick={clickable ? () => activate(item) : undefined}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as d3 from 'd3';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { activeFocus, memberColor, mutedSeries } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
@@ -91,6 +92,8 @@ export default function TimeSeriesChart({ cube, loading, measure, grain, order, 
         const vals = byMember.get(m.key);
         series
           .append('g')
+          .attr('data-series', m.key)
+          .style('--series', m.color)
           .selectAll('path')
           .data(periods.filter((p) => vals.get(+p) != null))
           .join('path')
@@ -115,22 +118,23 @@ export default function TimeSeriesChart({ cube, loading, measure, grain, order, 
       [...members].sort((a, b) => dim(b) - dim(a)).forEach((m) => {
         const vals = byMember.get(m.key);
         const pts = fullRange.map((p) => [p, vals.get(+p) ?? null]);
+        const own = series.append('g').attr('data-series', m.key).style('--series', m.color);
         if (measure.chart === 'area') {
-          series
+          own
             .append('path')
             .attr('class', 'area')
             .attr('fill', paint(m))
             .attr('fill-opacity', members.length > 1 ? 0.08 : 0.16)
             .attr('d', d3.area().defined((d) => d[1] != null).x((d) => mid(d[0])).y0(y(Math.max(0, y.domain()[0]))).y1((d) => y(d[1])).curve(d3.curveMonotoneX)(pts));
         }
-        series
+        own
           .append('path')
           .attr('class', 'line')
           .attr('opacity', dim(m) ? 0.45 : 1)
           .attr('stroke', paint(m))
           .attr('d', d3.line().defined((d) => d[1] != null).x((d) => mid(d[0])).y((d) => y(d[1])).curve(d3.curveMonotoneX)(pts));
         if (periods.length <= 45 && !dim(m)) {
-          series
+          own
             .append('g')
             .selectAll('circle')
             .data(pts.filter((d) => d[1] != null))
@@ -159,6 +163,7 @@ export default function TimeSeriesChart({ cube, loading, measure, grain, order, 
           .data(labels)
           .join('text')
           .attr('class', 'direct-label')
+          .attr('data-series', (d) => d.m.key)
           .attr('x', innerW + 8)
           .attr('y', (d) => d.y + 4)
           .text((d) => d.m.name);
@@ -217,6 +222,8 @@ export default function TimeSeriesChart({ cube, loading, measure, grain, order, 
       });
   }, [members, periods, byMember, active, width, measure, dataGrain, currentPeriod, forecastStart, onBrush, onDrill, onPeriodSelect, wrapRef]);
 
+  useSeriesHover(wrapRef);
+
   return (
     <div className="chart-wrap" ref={wrapRef}>
       {members.length > 1 && (
@@ -224,6 +231,7 @@ export default function TimeSeriesChart({ cube, loading, measure, grain, order, 
           {members.map((m) => (
             <button
               key={m.key}
+              data-series={m.key}
               role="listitem"
               className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
               aria-pressed={m.key === active}

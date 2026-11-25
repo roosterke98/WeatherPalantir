@@ -496,3 +496,10 @@ input:focus-visible, select:focus-visible, button:focus-visible, li:focus-visibl
 .theme-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 .theme-tools .theme-gap { margin-left: 12px; }
 .wind-grid > .chart-wrap { min-width: 0; }
+
+/* --- Sorozat kiemelése a jelmagyarázatból --- */
+[data-series] { transition: opacity 0.15s; }
+[data-series].faded { opacity: 0.14 !important; }
+.legend-item.faded { opacity: 0.4 !important; }
+.lit .line { stroke: var(--series); stroke-width: 3; opacity: 1; }
+.lit .bar { fill: var(--series); opacity: 1; }

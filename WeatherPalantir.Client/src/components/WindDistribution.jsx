@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import * as d3 from 'd3';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { activeFocus, mutedSeries } from '../utils/colors.js';
 import { showTip } from './ChoroplethMap.jsx';
@@ -93,6 +94,8 @@ export default function WindDistribution({ stats, colorOf, height: hub, focus, o
     d3.select(tipRef.current).style('opacity', 0);
   };
 
+  useSeriesHover(wrapRef);
+
   return (
     <div className="chart-wrap" ref={wrapRef}>
       {stats.length > 1 && (
@@ -100,6 +103,7 @@ export default function WindDistribution({ stats, colorOf, height: hub, focus, o
           {stats.map((s) => (
             <button
               key={s.key}
+              data-series={s.key}
               role="listitem"
               className={active != null && s.key !== active ? 'legend-item dim' : 'legend-item'}
               aria-pressed={s.key === active}
@@ -138,7 +142,9 @@ export default function WindDistribution({ stats, colorOf, height: hub, focus, o
               </g>
             ))}
             {series.map((s) => (
-              <path key={s.key} className="line" d={pathOf(s)} stroke={s.dim ? mutedSeries() : s.color} opacity={s.dim ? 0.45 : 1} />
+              <g key={s.key} data-series={s.key} style={{ '--series': s.color }}>
+                <path className="line" d={pathOf(s)} stroke={s.dim ? mutedSeries() : s.color} opacity={s.dim ? 0.45 : 1} />
+              </g>
             ))}
             {hover != null && <line className="crosshair" x1={x(hover + 0.5)} x2={x(hover + 0.5)} y2={innerH} />}
             {hover != null && shown.map((s) => <circle key={s.key} className="dot" r={4} cx={x(hover + 0.5)} cy={y(s.classes.get(hover) ?? 0)} fill={s.color} />)}

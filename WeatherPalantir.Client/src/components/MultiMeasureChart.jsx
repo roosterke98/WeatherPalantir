@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as d3 from 'd3';
 import { api } from '../api.js';
 import { useFetch } from '../hooks/useFetch.js';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { activeFocus, memberColor, mutedSeries } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
@@ -100,6 +101,8 @@ export default function MultiMeasureChart({ params, paramsKey, measures, selecte
         const n = members.length;
         members.forEach((m, mi) => {
           g.append('g')
+            .attr('data-series', m.key)
+            .style('--series', m.color)
             .selectAll('rect')
             .data(periods.filter((p) => value(m, p, def) != null))
             .join('rect')
@@ -122,7 +125,10 @@ export default function MultiMeasureChart({ params, paramsKey, measures, selecte
       } else {
         [...members].sort((a, b) => dim(b) - dim(a)).forEach((m) => {
           const pts = fullRange.map((p) => [p, value(m, p, def)]);
-          g.append('path')
+          g.append('g')
+            .attr('data-series', m.key)
+            .style('--series', m.color)
+            .append('path')
             .attr('class', 'line')
             .attr('opacity', dim(m) ? 0.45 : 1)
             .attr('stroke', paint(m))
@@ -172,6 +178,8 @@ export default function MultiMeasureChart({ params, paramsKey, measures, selecte
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, periods, lookup, active, width, dataGrain, forecastStart, onDrill, wrapRef, cube.data]);
 
+  useSeriesHover(wrapRef);
+
   const addable = options.filter((m) => !selected.includes(m.key));
 
   return (
@@ -206,6 +214,7 @@ export default function MultiMeasureChart({ params, paramsKey, measures, selecte
           {members.map((m) => (
             <button
               key={m.key}
+              data-series={m.key}
               role="listitem"
               className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
               aria-pressed={m.key === active}

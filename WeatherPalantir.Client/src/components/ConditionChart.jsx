@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { categorical, mutedSeries } from '../utils/colors.js';
 import { formatInt } from '../utils/format.js';
@@ -75,6 +76,8 @@ export default function ConditionChart({ data, loading, selected, onToggle, onTo
       `<strong>${item.label}</strong><br>${formatInt(item.hours)} óra (${pct1(item.hours / (total || 1))})<br><span class="muted">${item.detail}</span>`);
   const hideTip = () => d3.select(tipRef.current).style('opacity', 0);
 
+  useSeriesHover(wrapRef);
+
   return (
     <div className="chart-wrap" ref={wrapRef}>
       <div className="viz-tools">
@@ -108,6 +111,7 @@ function Pie({ items, total, width, dimmed, onPick, onTip, onLeave }) {
           {arcs.map((a) => (
             <path
               key={a.data.id}
+              data-series={a.data.id}
               className={dimmed(a.data) ? 'pie-slice dim' : 'pie-slice'}
               d={arc(a)}
               fill={a.data.color}
@@ -125,6 +129,7 @@ function Pie({ items, total, width, dimmed, onPick, onTip, onLeave }) {
         {items.map((item) => (
           <li key={item.id}>
             <button
+              data-series={item.id}
               className={`legend-item${item.keys.length ? '' : ' static'}${dimmed(item) ? ' dim' : ''}`}
               onClick={() => onPick(item)}
               title={item.keys.length ? 'Szűrés' : undefined}
@@ -153,6 +158,7 @@ function Bars({ items, total, width, dimmed, onPick, onTip, onLeave }) {
         return (
           <g
             key={item.id}
+            data-series={item.id}
             className={dimmed(item) ? 'cond-row dim' : 'cond-row'}
             transform={`translate(0,${i * (barH + 6) + 4})`}
             style={{ cursor: item.keys.length ? 'pointer' : 'default' }}

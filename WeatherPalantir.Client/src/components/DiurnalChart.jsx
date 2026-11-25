@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { api } from '../api.js';
 import { useFetch } from '../hooks/useFetch.js';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { activeFocus, categorical, memberColor, mutedSeries } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
@@ -21,6 +22,7 @@ const hourLabel = (h) => `${String(h).padStart(2, '0')}:00`;
  */
 export default function DiurnalChart({ params, paramsKey, defs, order, focus, onFocus }) {
   const theme = useTheme();
+  const wrapRef = useRef(null);
   const keys = defs.map((d) => d.key);
   const cube = useFetch(
     (signal) => api.cube({ ...params, grain: 'hourOfDay', measures: keys }, signal),
@@ -68,13 +70,16 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
   const low = (ext[0] ?? 0) > -0.01 * Math.abs(ext[1] ?? 1) ? 0 : ext[0];
   const domain = zeroBased ? [Math.min(0, low), Math.max(ext[1] ?? 1, 0.1)] : [ext[0] ?? 0, ext[1] ?? 1];
 
+  useSeriesHover(wrapRef);
+
   return (
-    <div className="chart-wrap">
+    <div className="chart-wrap" ref={wrapRef}>
       <div className="legend" role="list">
         {single
           ? members.length > 1 && members.map((m) => (
               <button
                 key={m.key}
+                data-series={m.key}
                 role="listitem"
                 className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
                 aria-pressed={m.key === active}
@@ -86,7 +91,7 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
               </button>
             ))
           : defs.map((d, i) => (
-              <span key={d.key} role="listitem" className="legend-item static">
+              <span key={d.key} data-series={d.key} role="listitem" className="legend-item static">
                 <span className="swatch" style={{ background: palette[i % palette.length] }} />
                 {d.label}
               </span>
@@ -157,7 +162,7 @@ function DiurnalPanel({ panel, domain, unit, measure, showTitle, onTitle }) {
           ))}
           <line className="axis-line" x2={innerW} y1={innerH} y2={innerH} />
           {panel.series.map((s) => (
-            <g key={s.key}>
+            <g key={s.key} data-series={s.key} style={{ '--series': s.color }}>
               {!s.dim && <path d={area(s.values)} fill={s.color} fillOpacity={fillOpacity} />}
               <path className="line" d={line(s.values)} stroke={s.dim ? mutedSeries() : s.color} opacity={s.dim ? 0.45 : 1} />
             </g>

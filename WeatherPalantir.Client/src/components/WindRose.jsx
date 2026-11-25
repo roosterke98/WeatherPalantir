@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as d3 from 'd3';
+import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { SPEED_BANDS, speedBandColors } from '../utils/colors.js';
 import { SECTOR_LABELS } from '../utils/format.js';
 import { showTip } from './ChoroplethMap.jsx';
@@ -44,6 +45,7 @@ export default function WindRose({ data, loading }) {
         const a0 = sec.s * step - step / 2;
         g.append('path')
           .attr('class', 'rose-seg')
+          .attr('data-series', `band${b}`)
           .attr('fill', colors[b])
           .attr('d', arc({ innerRadius: r(acc), outerRadius: r(acc + h), startAngle: a0, endAngle: a0 + step }))
           .on('pointermove', (event) =>
@@ -61,6 +63,8 @@ export default function WindRose({ data, loading }) {
       .text((d) => d);
   }, [data, theme]);
 
+  useSeriesHover(wrapRef);
+
   return (
     <div className="windrose" ref={wrapRef}>
       <h3>Szélrózsa (gyakoriság irány és sebesség szerint)</h3>
@@ -69,7 +73,7 @@ export default function WindRose({ data, loading }) {
       <svg ref={svgRef} width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Szélrózsa" />
       <div className="legend">
         {SPEED_BANDS.map((b, i) => (
-          <span key={b} className="legend-item static">
+          <span key={b} data-series={`band${i}`} className="legend-item static">
             <span className="swatch" style={{ background: speedBandColors()[i] }} />
             {b} km/h
           </span>
