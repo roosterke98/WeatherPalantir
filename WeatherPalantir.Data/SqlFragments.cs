@@ -16,11 +16,7 @@ namespace WeatherPalantir.Data
             JOIN dm.DimTime t ON t.TimeKey = f.TimeKey
             JOIN dm.DimLocation l ON l.LocationKey = f.LocationKey
             LEFT JOIN dm.DimRegion r ON r.RegionKey = l.RegionKey
-            LEFT JOIN meta.CountryDictionary cd ON cd.Alpha3Code = r.CountryCode
             """;
-
-        public const string CountryNameExpr =
-            "CASE r.CountryCode WHEN 'HUN' THEN N'Magyarország' WHEN 'AUT' THEN N'Ausztria' ELSE COALESCE(cd.CountryName, r.CountryCode) END";
 
         public static string PeriodExpr(TimeGrain grain) => grain switch
         {
@@ -50,7 +46,7 @@ namespace WeatherPalantir.Data
             GeoLevel.Locality => ($"CONCAT({CityKeyExpr}, N'|', {LocalityPart})", $"COALESCE(l.Locality, {LocationNameExpr})"),
             GeoLevel.City => (CityKeyExpr, $"COALESCE(l.City, l.Locality, {LocationNameExpr})"),
             GeoLevel.Region => ("COALESCE(CAST(r.RegionKey AS nvarchar(20)), N'0')", "COALESCE(r.RegionName, N'Ismeretlen régió')"),
-            GeoLevel.Country => ("COALESCE(CAST(r.CountryCode AS nvarchar(20)), N'?')", $"COALESCE({CountryNameExpr}, N'Ismeretlen ország')"),
+            GeoLevel.Country => ("COALESCE(CAST(r.CountryCode AS nvarchar(20)), N'?')", "COALESCE(r.CountryName, N'Ismeretlen ország')"),
             GeoLevel.All => ("N'ALL'", "N'Összes helyszín'"),
             _ => throw new ArgumentOutOfRangeException(nameof(level))
         };

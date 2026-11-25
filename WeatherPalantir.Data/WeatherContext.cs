@@ -14,7 +14,6 @@ namespace WeatherPalantir.Data
         public DbSet<DimLocation> Locations { get; set; }
         public DbSet<DimRegion> Regions { get; set; }
         public DbSet<DimWeatherCondition> WeatherConditions { get; set; }
-        public DbSet<CountryDictionary> Countries { get; set; }
         public DbSet<NewLocation> NewLocations { get; set; }
         public DbSet<ErrorLog> ErrorLogs { get; set; }
 
@@ -27,8 +26,6 @@ namespace WeatherPalantir.Data
             // A char / varchar oszlopok nem unicode-osak: így a szűrési paraméter típusa is egyezik az oszlopéval.
             modelBuilder.Entity<DimRegion>().Property(r => r.CountryCode).IsUnicode(false).IsFixedLength();
             modelBuilder.Entity<DimRegion>().Property(r => r.Boundary).HasColumnType("geography");
-            modelBuilder.Entity<CountryDictionary>().Property(c => c.Alpha2Code).IsUnicode(false).IsFixedLength();
-            modelBuilder.Entity<CountryDictionary>().Property(c => c.Alpha3Code).IsUnicode(false).IsFixedLength();
             modelBuilder.Entity<DimTime>().Property(t => t.TimeKey).IsUnicode(false);
             modelBuilder.Entity<FactWeather>().Property(f => f.TimeKey).IsUnicode(false);
 

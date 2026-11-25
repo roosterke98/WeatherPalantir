@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace WeatherPalantir.Entities.Entity
 {
-    /// <summary>Az idő dimenzió (dm.DimTime) órás felbontásban.</summary>
+
     [Table("DimTime", Schema = "dm")]
     public class DimTime
     {

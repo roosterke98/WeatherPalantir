@@ -5,7 +5,6 @@ using WeatherPalantir.Entities.Dto.Location;
 using WeatherPalantir.Entities.Dto.Region;
 using WeatherPalantir.Entities.Dto.WeatherCondition;
 using WeatherPalantir.Entities.Entity;
-using WeatherPalantir.Logic.Helpers;
 
 namespace WeatherPalantir.Logic
 {
@@ -14,23 +13,19 @@ namespace WeatherPalantir.Logic
     {
         Repository<DimLocation> locationRepository;
         Repository<DimRegion> regionRepository;
-        Repository<CountryDictionary> countryRepository;
         Repository<DimWeatherCondition> conditionRepository;
 
         public DimensionLogic(Repository<DimLocation> locationRepository, Repository<DimRegion> regionRepository,
-            Repository<CountryDictionary> countryRepository, Repository<DimWeatherCondition> conditionRepository)
+            Repository<DimWeatherCondition> conditionRepository)
         {
             this.locationRepository = locationRepository;
             this.regionRepository = regionRepository;
-            this.countryRepository = countryRepository;
             this.conditionRepository = conditionRepository;
         }
 
         public async Task<List<LocationViewDto>> ReadLocationsAsync(CancellationToken ct)
         {
             var query = from l in locationRepository.GetAll()
-                        join c in countryRepository.GetAll() on l.Region!.CountryCode equals c.Alpha3Code into countries
-                        from c in countries.DefaultIfEmpty()
                         orderby l.Name
                         select new LocationViewDto
                         {
@@ -41,7 +36,7 @@ namespace WeatherPalantir.Logic
                             RegionKey = l.RegionKey,
                             RegionName = l.Region!.RegionName,
                             CountryCode = l.Region!.CountryCode,
-                            CountryName = CountryNames.Of(l.Region!.CountryCode, c.CountryName),
+                            CountryName = l.Region!.CountryName,
                             IsActive = l.IsActive,
                             Locality = l.Locality,
                             City = l.City
@@ -52,15 +47,13 @@ namespace WeatherPalantir.Logic
         public async Task<List<RegionViewDto>> ReadRegionsAsync(CancellationToken ct)
         {
             var query = from r in regionRepository.GetAll()
-                        join c in countryRepository.GetAll() on r.CountryCode equals c.Alpha3Code into countries
-                        from c in countries.DefaultIfEmpty()
                         orderby r.CountryCode, r.RegionName
                         select new RegionViewDto
                         {
                             RegionKey = r.RegionKey,
                             CountryCode = r.CountryCode,
                             RegionName = r.RegionName,
-                            CountryName = CountryNames.Of(r.CountryCode, c.CountryName)
+                            CountryName = r.CountryName
                         };
             return await query.ToListAsync(ct);
         }
@@ -85,14 +78,12 @@ namespace WeatherPalantir.Logic
             var point = new Point(longitude, latitude) { SRID = 4326 };
             var query = from r in regionRepository.GetAll()
                         where r.Boundary.Intersects(point)
-                        join c in countryRepository.GetAll() on r.CountryCode equals c.Alpha3Code into countries
-                        from c in countries.DefaultIfEmpty()
                         select new RegionViewDto
                         {
                             RegionKey = r.RegionKey,
                             CountryCode = r.CountryCode,
                             RegionName = r.RegionName,
-                            CountryName = CountryNames.Of(r.CountryCode, c.CountryName)
+                            CountryName = r.CountryName
                         };
             return await query.FirstOrDefaultAsync(ct);
         }

@@ -4,10 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WeatherPalantir.Entities.Entity
 {
-    /// <summary>
-    /// Az új helyszínek betöltési sora (meta.NewLocation). Az alkalmazás <c>Pending</c> állapotban veszi fel a sort,
-    /// az ETL dolgozza fel és állítja át az állapotát.
-    /// </summary>
+
     [Table("NewLocation", Schema = "meta")]
     public class NewLocation
     {
@@ -21,7 +18,7 @@ namespace WeatherPalantir.Entities.Entity
         [Precision(9, 6)]
         public decimal Longitude { get; set; }
 
-        /// <summary>Az ország ISO alpha-2 kódja.</summary>
+
         [StringLength(10)]
         public string CountryCode { get; set; } = "";
 
@@ -31,7 +28,7 @@ namespace WeatherPalantir.Entities.Entity
         [StringLength(20)]
         public string Status { get; set; } = "Pending";
 
-        /// <summary>A felvétel ideje; az adatbázis alapértéke (GETDATE()) tölti ki.</summary>
+
         [Column(TypeName = "datetime")]
         public DateTime RequestDate { get; set; }
 

@@ -4,10 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WeatherPalantir.Entities.Entity
 {
-    /// <summary>
-    /// A ténytábla (dm.FactWeather): helyszínenként és óránként egy sor a mért vagy előrejelzett értékekkel.
-    /// A mértékek mind decimal(8,2) típusúak, kivéve a légnyomást, a telítési hiányt és a párolgást.
-    /// </summary>
+    
     [Table("FactWeather", Schema = "dm")]
     public class FactWeather
     {

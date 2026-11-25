@@ -20,15 +20,12 @@ namespace WeatherPalantir.Logic
         private const double MetersPerDegree = 111_320;
 
         Repository<DimRegion> regionRepository;
-        Repository<CountryDictionary> countryRepository;
         IMemoryCache cache;
         IConfiguration config;
 
-        public RegionGeoJsonLogic(Repository<DimRegion> regionRepository, Repository<CountryDictionary> countryRepository,
-            IMemoryCache cache, IConfiguration config)
+        public RegionGeoJsonLogic(Repository<DimRegion> regionRepository, IMemoryCache cache, IConfiguration config)
         {
             this.regionRepository = regionRepository;
-            this.countryRepository = countryRepository;
             this.cache = cache;
             this.config = config;
         }
@@ -38,7 +35,7 @@ namespace WeatherPalantir.Logic
         {
             // A régiók kulcsai és nevei (a határok nélkül) olcsón lekérdezhetők; ebből készül az országonkénti lenyomat.
             var regions = await regionRepository.GetAll()
-                .Select(r => new { r.CountryCode, r.RegionKey, r.RegionName })
+                .Select(r => new { r.CountryCode, r.CountryName, r.RegionKey, r.RegionName })
                 .ToListAsync(ct);
 
             var versions = regions
@@ -48,7 +45,7 @@ namespace WeatherPalantir.Logic
                 .Select(g => new
                 {
                     CountryCode = g.Key,
-                    Version = $"{g.Count()}-{g.Max(r => r.RegionKey)}-{string.Join("|", g.OrderBy(r => r.RegionKey).Select(r => $"{r.RegionKey}:{r.RegionName}")).GetHashCode()}"
+                    Version = $"{g.Count()}-{g.Max(r => r.RegionKey)}-{string.Join("|", g.OrderBy(r => r.RegionKey).Select(r => $"{r.RegionKey}:{r.RegionName}:{r.CountryName}")).GetHashCode()}"
                 })
                 .ToList();
 
@@ -68,10 +65,8 @@ namespace WeatherPalantir.Logic
 
             var regions = await (from r in regionRepository.GetAll()
                                  where r.CountryCode == countryCode
-                                 join c in countryRepository.GetAll() on r.CountryCode equals c.Alpha3Code into countries
-                                 from c in countries.DefaultIfEmpty()
                                  orderby r.RegionKey
-                                 select new { r.RegionKey, r.RegionName, r.CountryCode, DictionaryName = c.CountryName, r.Boundary })
+                                 select new { r.RegionKey, r.RegionName, r.CountryCode, r.CountryName, r.Boundary })
                                 .ToListAsync(ct);
 
             // Egyes országok határai rendkívül részletesek (régiónként több tízezer pont), ezért egyszerűsítjük őket.
@@ -88,7 +83,7 @@ namespace WeatherPalantir.Logic
                     regionKey = r.RegionKey,
                     regionName = r.RegionName,
                     countryCode = r.CountryCode,
-                    countryName = CountryNames.Of(r.CountryCode, r.DictionaryName)
+                    countryName = r.CountryName
                 },
                 geometry = new
                 {

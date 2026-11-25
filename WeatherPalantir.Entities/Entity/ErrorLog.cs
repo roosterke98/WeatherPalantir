@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace WeatherPalantir.Entities.Entity
 {
-    /// <summary>Az ETL (SSIS) futása közben keletkezett hibák naplója (meta.ErrorLog).</summary>
+
     [Table("ErrorLog", Schema = "meta")]
     public class ErrorLog
     {

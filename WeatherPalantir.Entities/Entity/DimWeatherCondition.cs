@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace WeatherPalantir.Entities.Entity
 {
-    /// <summary>Az időjárási viszony dimenzió (dm.DimWeatherCondition): WMO kód, leírás és súlyosság.</summary>
+
     [Table("DimWeatherCondition", Schema = "dm")]
     public class DimWeatherCondition
     {

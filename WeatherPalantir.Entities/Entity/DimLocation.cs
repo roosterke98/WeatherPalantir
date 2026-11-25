@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WeatherPalantir.Entities.Entity
 {
-    /// <summary>A helyszín dimenzió (dm.DimLocation). Az ETL tölti; a település és a város a fordított geokódolásból származik.</summary>
     [Table("DimLocation", Schema = "dm")]
     public class DimLocation
     {
@@ -25,11 +24,11 @@ namespace WeatherPalantir.Entities.Entity
 
         public bool IsActive { get; set; }
 
-        /// <summary>Település / településrész.</summary>
+
         [StringLength(200)]
         public string? Locality { get; set; }
 
-        /// <summary>Város vagy járás.</summary>
+
         [StringLength(200)]
         public string? City { get; set; }
 
