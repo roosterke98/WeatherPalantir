@@ -22,10 +22,9 @@ export default function NewLocationView({ meta, onLocationsChanged, active }) {
   const [saving, setSaving] = useState(false);
   const queue = useFetch((signal) => api.newLocations(signal), [active]);
 
-  // A térképhez csak azoknak az országoknak a határai kellenek, ahol már van helyszín, illetve ahová a kiválasztott pont esik.
+  // A térkép csak akkor töltődik be, ha a kiválasztott pont országához már van határadat az adatbázisban.
   const selectedCountry = meta.regions.find((r) => r.regionKey === selected?.regionKey)?.countryCode;
-  const countries = [...new Set([...meta.locations.map((l) => l.countryCode), selectedCountry].filter(Boolean))].sort();
-  const geo = useFetch(() => api.regionsGeoJson(countries), [countries.join()], { enabled: active });
+  const geo = useFetch(() => api.regionsGeoJson([selectedCountry]), [selectedCountry], { enabled: active && !!selectedCountry });
 
   const submit = async () => {
     if (!selected) return;
@@ -93,7 +92,15 @@ export default function NewLocationView({ meta, onLocationsChanged, active }) {
             )}
             {message && <div className={`alert ${message.type}`}>{message.text}</div>}
           </div>
-          <PlaceMap geo={geo.data ?? NO_GEO} locations={meta.locations} queue={queue.data ?? []} selected={selected} />
+          {selectedCountry ? (
+            <PlaceMap geo={geo.data ?? NO_GEO} locations={meta.locations} queue={queue.data ?? []} selected={selected} />
+          ) : (
+            <div className="place-map empty muted">
+              {selected
+                ? 'Ehhez az országhoz még nincs térképadat az adatbázisban – az ETL a helyszínnel együtt tölti be.'
+                : 'Válasszon települést: ha az országához már van térképadat, itt megjelenik a térképen.'}
+            </div>
+          )}
         </div>
       </section>
 
@@ -172,13 +179,11 @@ function PlaceMap({ geo, locations, queue, selected }) {
   const [ref, width] = useWidth(420);
   const svgRef = useRef(null);
   const height = Math.round(width * 0.55);
-  // A vetület a régiókra és minden megjelenített pontra illeszkedik, így más ország helyszíne is látszik.
-  const projection = useMemo(() => {
-    const pts = [selected, ...queue.filter((q) => q.status !== 'Completed')]
-      .filter(Boolean)
-      .map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.longitude, p.latitude] } }));
-    return d3.geoMercator().fitExtent([[24, 24], [width - 24, height - 24]], { type: 'FeatureCollection', features: [...geo.features, ...pts] });
-  }, [geo, width, height, selected, queue]);
+  // A vetület a kiválasztott ország régióira illeszkedik; a más országba eső pontok kívül esnek a képen.
+  const projection = useMemo(
+    () => d3.geoMercator().fitExtent([[24, 24], [width - 24, height - 24]], geo),
+    [geo, width, height],
+  );
 
   useEffect(() => {
     const svg = d3.select(svgRef.current);
