@@ -122,7 +122,7 @@ export default function AnalysisView({ meta }) {
   // Másodlagos paraméter csak olyan lehet, amely vizuálisan nem takarja az elsődlegeset:
   // színezés (fill) mellé jel (glyph: irányvonal, buborék), jel mellé színezés.
   const primaryEncoding = measure.mapEncodings.includes('fill') ? 'fill' : 'glyph';
-  const secondaryOptions = meta.measures.filter(
+  const secondaryOptions = [...meta.measures, ...meta.mapSymbols].filter(
     (m) => m.key !== measure.key && m.mapEncodings.includes(primaryEncoding === 'fill' ? 'glyph' : 'fill'),
   );
   const secondary = state.secondaryOn ? secondaryOptions.find((m) => m.key === state.secondary) ?? secondaryOptions[0] : null;
@@ -137,7 +137,9 @@ export default function AnalysisView({ meta }) {
   const mapSecondary = secondary ?? (measure.colorScheme === 'wind' ? measuresByKey.windDirection : null);
   const extra = extraFor(measure);
 
-  const cubeMeasures = [measure.key, mapSecondary?.key].filter(Boolean);
+  const mapSymbol = mapSecondary?.chart === 'symbol' ? mapSecondary : null;
+  const cubeMeasures = [measure.key, mapSymbol ? null : mapSecondary?.key].filter(Boolean);
+  const kpiSecondary = mapSymbol ? null : secondary;
   const baseParams = cubeParams(state);
   const key = JSON.stringify(baseParams);
 
@@ -149,6 +151,12 @@ export default function AnalysisView({ meta }) {
     (signal) => api.cube({ ...baseParams, level: 'location', measures: ['windDirection', 'windSpeed'] }, signal),
     [key],
     { enabled: needsWind || mapSecondary?.key === 'windDirection' },
+  );
+  // Az időjárási szimbólumok is helyszínenként jelennek meg.
+  const mapSymbols = useFetch(
+    (signal) => api.cube({ ...baseParams, level: 'location', measures: [mapSymbol.key] }, signal),
+    [key, mapSymbol?.key],
+    { enabled: !!mapSymbol },
   );
   const windRose = useFetch((signal) => api.windRose(baseParams, signal), [key], { enabled: tab === 'measure' && (needsWind || extra?.kind === 'rose') });
 
@@ -297,7 +305,8 @@ export default function AnalysisView({ meta }) {
             locations={visibleGeo.locations}
             cube={cube.data}
             windCube={mapWind.data}
-            loading={cube.loading || mapGeo.loading || mapWind.loading}
+            symbolCube={mapSymbol ? mapSymbols.data : null}
+            loading={cube.loading || mapGeo.loading || mapWind.loading || (!!mapSymbol && mapSymbols.loading)}
             level={state.level}
             period={currentPeriod}
             measure={measure}
@@ -332,9 +341,9 @@ export default function AnalysisView({ meta }) {
 
         <div className="side-col">
           {measure.colorScheme === 'pressure' ? (
-            <PressureGauge cube={cube.data} period={currentPeriod} grain={state.grain} measure={measure} secondary={secondary} />
+            <PressureGauge cube={cube.data} period={currentPeriod} grain={state.grain} measure={measure} secondary={kpiSecondary} />
           ) : (
-            <KpiCards cube={cube.data} period={currentPeriod} grain={state.grain} measure={measure} secondary={secondary} />
+            <KpiCards cube={cube.data} period={currentPeriod} grain={state.grain} measure={measure} secondary={kpiSecondary} />
           )}
           <div className="card">
             <div className="card-head">

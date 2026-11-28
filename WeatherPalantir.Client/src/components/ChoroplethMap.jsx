@@ -5,6 +5,8 @@ import { fillScale } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
 import { formatPeriod, parsePeriod } from '../utils/time.js';
 import { useTheme } from '../utils/theme.js';
+import { conditionLabel } from '../utils/wmo.js';
+import { drawWeatherSymbol } from '../utils/weatherSymbols.js';
 import { memberKeyOf, POINT_LEVELS } from '../views/analysisState.js';
 
 const NO_ROWS = [];
@@ -18,7 +20,7 @@ const CHEVRON = 'M-5,-5 L0,0 L5,-5';
  *  - a csúszka aktuális periódusának értékei jelennek meg, a színskála a teljes időszakra rögzített.
  */
 export default function ChoroplethMap({
-  geo, locations, cube, windCube, loading, level, period, measure, secondary, selectedRegions, selectedLocations = [], selectMode = false,
+  geo, locations, cube, windCube, symbolCube, loading, level, period, measure, secondary, selectedRegions, selectedLocations = [], selectMode = false,
   pickMode = false, picked = null, onPick, onRegionClick, onLocationClick,
 }) {
   const [wrapRef, width] = useWidth(640);
@@ -31,6 +33,7 @@ export default function ChoroplethMap({
   const fillMeasure = measure.mapEncodings.includes('fill') ? measure : secondary;
   const glyphMeasure = fillMeasure === measure ? secondary : measure;
   const showWind = glyphMeasure?.key === 'windDirection';
+  const showSymbols = glyphMeasure?.chart === 'symbol';
 
   const rows = cube?.level === level ? cube.rows : [];
   const rowsAtPeriod = useMemo(
@@ -45,6 +48,26 @@ export default function ChoroplethMap({
     () => new Map(windRows.filter((r) => !period || (r.period && +parsePeriod(r.period) === +period)).map((r) => [r.memberKey, r.values])),
     [windRows, period],
   );
+
+  // Az időjárási szimbólumok is helyszínenként jelennek meg (a periódus legjelentősebb WMO kódja).
+  const symbolByLocation = useMemo(
+    () =>
+      new Map(
+        (showSymbols && symbolCube ? symbolCube.rows : NO_ROWS)
+          .filter((r) => (!period || (r.period && +parsePeriod(r.period) === +period)) && r.values[glyphMeasure.key] != null)
+          .map((r) => [r.memberKey, Math.round(r.values[glyphMeasure.key])]),
+      ),
+    [showSymbols, symbolCube, period, glyphMeasure],
+  );
+
+  // A térkép alatti jelmagyarázat: az aktuális periódusban előforduló viszonyok a pontos megnevezéssel.
+  const symbolItems = useMemo(() => {
+    const shown = locations.filter((l) => l.isActive && symbolByLocation.has(String(l.locationKey)));
+    return d3
+      .groups(shown, (l) => symbolByLocation.get(String(l.locationKey)))
+      .map(([code, ls]) => ({ code, count: ls.length, name: ls.length === 1 ? ls[0].name : null }))
+      .sort((a, b) => a.code - b.code);
+  }, [locations, symbolByLocation]);
 
   const theme = useTheme();
   // A vetület a megjelenített (kiválasztott) országokra / régióra illeszkedik, így lefúráskor a térkép ráközelít.
@@ -113,7 +136,7 @@ export default function ChoroplethMap({
         const lines = [`<strong>${f.properties.regionName}</strong>`, `<span class="muted">${f.properties.countryName ?? ''}</span>`];
         if (row) {
           if (level !== 'region') lines.push(`<span class="muted">${row.memberName} összesítve</span>`);
-          for (const m of [fillMeasure, glyphMeasure].filter(Boolean)) lines.push(`${m.label}: <b>${formatValue(row.values[m.key], m)}</b>`);
+          for (const m of [fillMeasure, glyphMeasure].filter((m) => m && m.chart !== 'symbol')) lines.push(`${m.label}: <b>${formatValue(row.values[m.key], m)}</b>`);
           lines.push(`<span class="muted">${row.locationCount} helyszín · ${row.hourCount} óra</span>`);
         } else if (!pointLevel) {
           lines.push('<span class="muted">Nincs adat ebben a periódusban</span>');
@@ -143,7 +166,7 @@ export default function ChoroplethMap({
     const glyphRows = glyphMeasure ? rowsAtPeriod.filter((r) => r.values[glyphMeasure.key] != null) : [];
     const gGlyph = svg.select('g.glyphs');
     gGlyph.selectAll('*').remove();
-    if (glyphMeasure && !showWind) {
+    if (glyphMeasure && !showWind && !showSymbols) {
       const max = d3.max(rows, (r) => r.values[glyphMeasure.key]) || 1;
       const radius = d3.scaleSqrt([0, max], [0, 24]);
       for (const r of glyphRows) {
@@ -201,9 +224,11 @@ export default function ChoroplethMap({
           `<span class="muted">${l.regionName ?? ''}, ${l.countryName ?? ''}</span>`,
         ].filter(Boolean);
         if (row && level !== 'location') lines.push(`<span class="muted">${row.memberName} összesítve (${row.locationCount} helyszín)</span>`);
-        if (row) for (const m of [fillMeasure, showWind ? null : glyphMeasure].filter(Boolean)) lines.push(`${m.label}: <b>${formatValue(row.values[m.key], m)}</b>`);
+        if (row) for (const m of [fillMeasure, showWind || showSymbols ? null : glyphMeasure].filter(Boolean)) lines.push(`${m.label}: <b>${formatValue(row.values[m.key], m)}</b>`);
         const wind = windByLocation.get(String(l.locationKey));
         if (wind?.windDirection != null) lines.push(`${glyphMeasure.label}: <b>${formatValue(wind.windDirection, glyphMeasure)}</b>`);
+        const code = symbolByLocation.get(String(l.locationKey));
+        if (code != null) lines.push(`Időjárás: <b>${conditionLabel(code)}</b>`);
         lines.push(
           `<span class="muted">${
             pickMode
@@ -233,6 +258,26 @@ export default function ChoroplethMap({
       .style('--to', (l) => `${core + 15 + 22 * strength(windOf(l).windSpeed ?? 0)}px`)
       .style('--flow', (l) => `${(3 - 1.8 * strength(windOf(l).windSpeed ?? 0)).toFixed(2)}s`);
 
+    // --- Időjárási szimbólumok: a helyszínek pontjai felett, kissé balra ---
+    svg
+      .select('g.symbols')
+      .selectAll('g.wx')
+      .data(locations.filter((l) => l.isActive && symbolByLocation.has(String(l.locationKey))), (l) => l.locationKey)
+      .join('g')
+      .attr('class', 'wx')
+      .attr('transform', (l) => {
+        const [x, y] = projection([l.longitude, l.latitude]);
+        return `translate(${x - core - 5},${y - core - 10})`;
+      })
+      .each(function (l) {
+        const code = symbolByLocation.get(String(l.locationKey));
+        const g = d3.select(this);
+        if (g.attr('data-code') === String(code)) return;
+        g.attr('data-code', code).selectAll('*').remove();
+        drawWeatherSymbol(g, code);
+        g.append('title').text(conditionLabel(code));
+      });
+
     // --- A felvételre kiválasztott pont ---
     const gPick = svg.select('g.pick-marker');
     gPick.selectAll('*').remove();
@@ -246,7 +291,7 @@ export default function ChoroplethMap({
     }
 
     drawLegend(svg.select('g.legend'), width, height, color, fillMeasure, glyphMeasure, noData);
-  }, [geo, locations, rows, rowsAtPeriod, level, projection, fillMeasure, glyphMeasure, showWind, windByLocation, maxWind, selectedRegions, selectedLocations, selectMode, pickMode, picked, onPick, width, height, onRegionClick, onLocationClick, wrapRef, theme]);
+  }, [geo, locations, rows, rowsAtPeriod, level, projection, fillMeasure, glyphMeasure, showWind, windByLocation, maxWind, symbolByLocation, selectedRegions, selectedLocations, selectMode, pickMode, picked, onPick, width, height, onRegionClick, onLocationClick, wrapRef, theme]);
 
   return (
     <div className={pickMode ? 'map-wrap picking' : selectMode ? 'map-wrap selecting' : 'map-wrap'} ref={wrapRef}>
@@ -270,12 +315,37 @@ export default function ChoroplethMap({
         <g className="glyphs" />
         <g className="locations" />
         <g className="winds" />
+        <g className="symbols" />
         <g className="pick-marker" />
         <g className="legend" />
       </svg>
+      {showSymbols && symbolItems.length > 0 && (
+        <div className="wx-legend" role="list" aria-label="Időjárási szimbólumok">
+          <span className="small muted">Időjárás{symbolItems.length === 1 && symbolItems[0].name ? '' : ' (a periódus legjelentősebb jelensége)'}:</span>
+          {symbolItems.map((it) => (
+            <span key={it.code} role="listitem" className="wx-item">
+              <WeatherIcon code={it.code} />
+              {it.name && symbolItems.length === 1 ? `${it.name}: ` : ''}
+              <b>{conditionLabel(it.code)}</b>
+              {it.count > 1 && <span className="muted"> · {it.count} helyszín</span>}
+              {it.count === 1 && symbolItems.length > 1 && <span className="muted"> · {it.name}</span>}
+            </span>
+          ))}
+        </div>
+      )}
       <div ref={tipRef} className="tooltip" />
     </div>
   );
+}
+
+function WeatherIcon({ code }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const svg = d3.select(ref.current);
+    svg.selectAll('*').remove();
+    drawWeatherSymbol(svg.append('g'), code);
+  }, [code]);
+  return <svg ref={ref} className="wx-icon" viewBox="-10.5 -10.5 21 21" width="22" height="22" aria-hidden="true" />;
 }
 
 /** Egy helyszín áramló széljele: egymást követő nyílhegyek, amelyek a ponttól a fújás irányába futnak és elhalványulnak. */
@@ -330,7 +400,7 @@ function drawLegend(g, width, height, color, fillMeasure, glyphMeasure, noData) 
   nd.append('rect').attr('width', 14).attr('height', 10).attr('rx', 2).attr('fill', noData).attr('class', 'nodata-swatch');
   nd.append('text').attr('class', 'legend-label').attr('x', 20).attr('y', 9).text('Nincs adat');
   x += 100;
-  if (glyphMeasure) {
+  if (glyphMeasure && glyphMeasure.chart !== 'symbol') {
     const gl = g.append('g').attr('transform', `translate(${x},10)`);
     if (glyphMeasure.key === 'windDirection') {
       gl.append('g').attr('class', 'wind').attr('transform', 'rotate(-90)').style('--from', '0px').style('--to', '24px').style('--flow', '2s').call(appendStream);

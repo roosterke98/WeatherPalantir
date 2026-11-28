@@ -90,7 +90,7 @@ export default function FilterBar({ state, dispatch, meta, measure, secondaryOpt
         </select>
       </label>
 
-      <div className="field grow">
+      <div className="field secondary-field">
         <label className="checkbox">
           <input
             type="checkbox"
@@ -108,7 +108,7 @@ export default function FilterBar({ state, dispatch, meta, measure, secondaryOpt
         >
           {secondaryOptions.map((m) => (
             <option key={m.key} value={m.key}>
-              {m.label} ({!measure.mapEncodings.includes('fill') ? 'színezés' : m.key === 'windDirection' ? 'irányvonal' : 'buborék'})
+              {m.label} ({!measure.mapEncodings.includes('fill') ? 'színezés' : m.key === 'windDirection' ? 'irányvonal' : m.chart === 'symbol' ? 'szimbólum' : 'buborék'})
             </option>
           ))}
         </select>

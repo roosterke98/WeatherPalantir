@@ -546,3 +546,23 @@ input:focus-visible, select:focus-visible, button:focus-visible, li:focus-visibl
 .gauge-facts dd.up { color: var(--accent); }
 .gauge-facts dd.down { color: #d95926; }
 .gauge-note { align-self: stretch; margin: 0; }
+
+.wx { pointer-events: none; }
+.wx-bg { fill: var(--surface); opacity: 0.5; stroke: var(--border); }
+.wx-sun circle { fill: #f5b400; }
+.wx-sun line { stroke: #f5b400; stroke-width: 1.6; stroke-linecap: round; }
+.wx-cloud { fill: #ffffff; stroke: #7d8591; stroke-width: 1.1; }
+.wx-cloud.back { fill: #d7dbe1; }
+.wx-rain { stroke: #2a78d6; stroke-width: 1.6; stroke-linecap: round; }
+.wx-rain.freezing { stroke: #5fb4d9; stroke-dasharray: 1.5 1.2; }
+.wx-drop { fill: #2a78d6; }
+.wx-snow line { stroke: #5b9cf0; stroke-width: 1.2; stroke-linecap: round; }
+.wx-fog { stroke: #8f949b; stroke-width: 2; stroke-linecap: round; }
+.wx-bolt { fill: #f5b400; stroke: #b07f00; stroke-width: 0.6; }
+:root[data-theme='dark'] .wx-cloud, :root[data-theme='dusk'] .wx-cloud { fill: #e6e9ef; stroke: #aeb5c2; }
+:root[data-theme='dark'] .wx-cloud.back, :root[data-theme='dusk'] .wx-cloud.back { fill: #b9c0cc; }
+.wx-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; font-size: 12px; }
+.wx-item { display: inline-flex; align-items: center; gap: 4px; }
+.wx-item b { font-weight: 600; }
+.wx-icon .wx-bg { opacity: 0; }
+.secondary-field { flex: 0 1 320px; }

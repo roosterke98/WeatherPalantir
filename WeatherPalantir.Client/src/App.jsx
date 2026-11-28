@@ -29,7 +29,8 @@ async function loadMeta(signal) {
     api.locations(signal),
     api.range(signal),
   ]);
-  return { measures, regions, locations, range };
+  // A szimbólummal jelölt paraméterek (pl. időjárási viszony) csak a térképen jelennek meg, a grafikonokon nem.
+  return { measures: measures.filter((m) => m.chart !== 'symbol'), mapSymbols: measures.filter((m) => m.chart === 'symbol'), regions, locations, range };
 }
 
 const Icon = ({ d }) => (

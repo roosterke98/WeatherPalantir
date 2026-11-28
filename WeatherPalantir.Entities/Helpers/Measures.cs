@@ -63,6 +63,8 @@ namespace WeatherPalantir.Entities.Helpers
             // Származtatott mérőszám: az óránkénti csapadék és referencia párolgás különbsége, időben összegezve.
             new("waterBalance", "Precipitation", "Vízmérleg (csapadék − ET₀)", "mm", Aggregation.Sum, "bar", ["fill"], "balance", "Vízmérleg",
                 "f.[Precipitation] - f.[Evapotranspiration]"),
+            // Csak térképi jel: a periódus legjelentősebb (legnagyobb kódú) WMO időjárási viszonya helyszínenként.
+            new("weatherCondition", "WeatherConditionKey", "Időjárási viszony", "", Aggregation.Max, "symbol", ["glyph"], "condition", "Légkör"),
         ];
 
         private static readonly Dictionary<string, MeasureDefinition> ByKey =
