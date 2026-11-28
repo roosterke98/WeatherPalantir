@@ -3,7 +3,7 @@ import * as d3 from 'd3';
 import { useWidth } from '../hooks/useSize.js';
 import { fillScale } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
-import { formatPeriod, parsePeriod } from '../utils/time.js';
+import { formatPeriod, GRAINS, parsePeriod } from '../utils/time.js';
 import { useTheme } from '../utils/theme.js';
 
 /** A hagyományos barométer skálája (hPa) és feliratai; ezen kívül eső adatnál a skála az adatokhoz igazodik. */
@@ -19,7 +19,7 @@ const SWEEP = (135 * Math.PI) / 180;
 
 /**
  * Légnyomás manométer a KPI kártyák helyett: a mutató a tagok átlaga az aktuális periódusban,
- * a szaggatott referenciamutató az előző periódusé (a kettő különbsége a nyomásváltozás iránya),
+ * a szaggatott referenciamutató az előző periódusé (az időbeli szint szerinti előző óra / nap / hónap; a kettő különbsége a nyomásváltozás iránya),
  * a vastag ív a tagok közötti tartomány a periódusban.
  */
 export default function PressureGauge({ cube, period, grain, measure, secondary }) {
@@ -126,6 +126,8 @@ export default function PressureGauge({ cube, period, grain, measure, secondary 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a skála színei témafüggők
   }, [size, value, prevValue, minItem?.v, maxItem?.v, domain[0], domain[1], measure, theme]);
 
+  const unitName = GRAINS.find((g) => g.key === grain)?.label.toLowerCase();
+  const unitSuffix = unitName ? ` (${unitName})` : '';
   const trend = delta == null ? null : Math.abs(delta) < 0.5 ? 'stagnál' : delta > 0 ? 'emelkedik' : 'csökken';
 
   return (
@@ -137,7 +139,7 @@ export default function PressureGauge({ cube, period, grain, measure, secondary 
       <svg ref={svgRef} width={size} height={size} role="img" aria-label={`${measure.label} manométer: ${formatValue(value, measure)}`} />
       <dl className="gauge-facts">
         <div>
-          <dt>Változás az előző periódushoz</dt>
+          <dt>Változás az előző periódushoz{unitSuffix}</dt>
           <dd className={delta == null ? '' : delta > 0.5 ? 'up' : delta < -0.5 ? 'down' : ''}>
             {delta == null ? '–' : `${delta > 0 ? '▲ +' : delta < 0 ? '▼ ' : ''}${d3.format(',.1f')(delta)} ${measure.unit} · ${trend}`}
           </dd>
@@ -162,7 +164,7 @@ export default function PressureGauge({ cube, period, grain, measure, secondary 
           </div>
         )}
       </dl>
-      <p className="muted small gauge-note">Szaggatott mutató: az előző periódus értéke{classic ? ' · A feliratok a hagyományos barométer tartományai' : ''}</p>
+      <p className="muted small gauge-note">Szaggatott mutató: az előző periódus{unitSuffix} értéke{classic ? ' · A feliratok a hagyományos barométer tartományai' : ''}</p>
     </div>
   );
 }
