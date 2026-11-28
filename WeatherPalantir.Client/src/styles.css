@@ -525,3 +525,24 @@ input:focus-visible, select:focus-visible, button:focus-visible, li:focus-visibl
 .pivot-btn.active { background: var(--accent); border-color: transparent; color: #fff; }
 .facet-title.static { cursor: default; }
 .facet-title.static:hover { text-decoration: none; }
+
+.gauge-card { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gauge-head { align-self: stretch; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gauge-face { fill: var(--surface-2); }
+.gauge-rim { fill: none; stroke: var(--border); stroke-width: 2; }
+.gauge-range { fill: var(--text); opacity: 0.55; }
+.gauge-tick { stroke: var(--text-2); stroke-width: 1; }
+.gauge-tick.major { stroke-width: 2; }
+.gauge-label { font-size: 11px; fill: var(--text-2); font-variant-numeric: tabular-nums; }
+.gauge-zone { font-size: 10px; fill: var(--muted); font-style: italic; }
+.gauge-needle { fill: var(--accent); }
+.gauge-ref { fill: none; stroke: var(--text-2); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.gauge-hub { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+.gauge-value { font-size: 24px; font-weight: 600; fill: var(--text); font-variant-numeric: tabular-nums; }
+.gauge-unit { font-size: 12px; fill: var(--text-2); }
+.gauge-facts { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; margin: 0; }
+.gauge-facts dt { font-size: 12px; color: var(--text-2); }
+.gauge-facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.gauge-facts dd.up { color: var(--accent); }
+.gauge-facts dd.down { color: #d95926; }
+.gauge-note { align-self: stretch; margin: 0; }

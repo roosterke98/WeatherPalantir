@@ -9,6 +9,7 @@ import ChoroplethMap from '../components/ChoroplethMap.jsx';
 import MapPickPanel from '../components/MapPickPanel.jsx';
 import TimeSlider from '../components/TimeSlider.jsx';
 import KpiCards from '../components/KpiCards.jsx';
+import PressureGauge from '../components/PressureGauge.jsx';
 import TimeSeriesChart from '../components/TimeSeriesChart.jsx';
 import WindRose from '../components/WindRose.jsx';
 import CompassPanel from '../components/CompassPanel.jsx';
@@ -330,7 +331,11 @@ export default function AnalysisView({ meta }) {
         </div>
 
         <div className="side-col">
-          <KpiCards cube={cube.data} period={currentPeriod} grain={state.grain} measure={measure} secondary={secondary} />
+          {measure.colorScheme === 'pressure' ? (
+            <PressureGauge cube={cube.data} period={currentPeriod} grain={state.grain} measure={measure} secondary={secondary} />
+          ) : (
+            <KpiCards cube={cube.data} period={currentPeriod} grain={state.grain} measure={measure} secondary={secondary} />
+          )}
           <div className="card">
             <div className="card-head">
               <h2>Időjárási viszonyok</h2>
