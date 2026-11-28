@@ -49,7 +49,7 @@ export default function WaterBalanceChart({ cube, loading, order, focus, onFocus
       {panels.length > 0 && (
         <div className="facets">
           {panels.map((p) => (
-            <BalancePanel key={p.key} panel={p} periods={periods} extent={extent} grain={grain} colors={colors} showTitle={panels.length > 1} dim={active != null && p.key !== active} onTitle={onFocus} onDrill={grain === 'hour' ? null : onDrill} />
+            <BalancePanel key={p.key} panel={p} periods={periods} extent={extent} grain={grain} colors={colors} showTitle={panels.length > 1} dim={active != null && !active.has(p.key)} onTitle={onFocus} onDrill={grain === 'hour' ? null : onDrill} />
           ))}
         </div>
       )}
@@ -74,7 +74,7 @@ function BalancePanel({ panel, periods, extent, grain, colors, showTitle, dim, o
     <figure className={dim ? 'facet dim' : 'facet'} ref={wrapRef}>
       {showTitle && (
         <figcaption>
-          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Csak ennek a kiemelése · újabb kattintás: vissza">
+          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
             {panel.name}
           </button>
         </figcaption>

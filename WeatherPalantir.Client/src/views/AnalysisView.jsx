@@ -84,11 +84,15 @@ export default function AnalysisView({ meta }) {
   const [compareMeasures, setCompareMeasures] = useState(['temperature', 'precipitation', 'windSpeed', 'cloudCover']);
   const [tab, setTab] = useState('measure');
 
-  // Kiemelés: egy tag (helyszín / régió / ország) nevére kattintva minden elemnél csak az ő adatai maradnak
-  // kiemelve; bármelyik névre újra kattintva visszaáll az eredeti kijelölés.
-  const [focus, setFocus] = useState(null);
-  const toggleFocus = useCallback((memberKey) => setFocus((f) => (f != null ? null : String(memberKey))), []);
-  useEffect(() => setFocus(null), [state.level]);
+  // Kiemelés: a tagok (helyszín / régió / ország) nevére kattintva minden elemnél csak a kijelöltek adatai
+  // maradnak kiemelve; több tag is kijelölhető, újabb kattintás kiveszi, a jelmagyarázat × gombja törli.
+  const [focus, setFocus] = useState([]);
+  const toggleFocus = useCallback((memberKey) => {
+    if (memberKey == null) return setFocus([]);
+    const key = String(memberKey);
+    setFocus((f) => (f.includes(key) ? f.filter((k) => k !== key) : [...f, key]));
+  }, []);
+  useEffect(() => setFocus([]), [state.level]);
   const [selectMode, setSelectMode] = useState(false);
   // Új helyszín felvétele a térképre kattintva (a kijelölő móddal kölcsönösen kizárják egymást).
   const [pickMode, setPickMode] = useState(false);

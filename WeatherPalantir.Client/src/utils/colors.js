@@ -25,8 +25,11 @@ export function memberColor(memberKey, orderedKeys) {
 /** A kiemelésből kimaradó (kiszürkített) sorozatok színe. */
 export const mutedSeries = () => (isDark() ? '#7d7f95' : '#b5b3ab');
 
-/** A kiemelt tag kulcsa, ha szerepel a megjelenített tagok között; különben nincs kiemelés. */
-export const activeFocus = (focus, members) => (focus != null && members.some((m) => m.key === focus) ? focus : null);
+/** A kiemelt tagok kulcsai (Set), amelyek szerepelnek a megjelenített tagok között; ha egy sincs, nincs kiemelés. */
+export function activeFocus(focus, members) {
+  const keys = new Set((focus ?? []).filter((k) => members.some((m) => m.key === k)));
+  return keys.size ? keys : null;
+}
 
 /** A térkép és a hőtérkép közös színskálája: hidegtől (lila, kék) a melegig (narancs, vörös). */
 export const SPECTRAL = ['#5E4FA2', '#3288BD', '#66C2A5', '#ABDDA4', '#E6F598', '#FFFFBF', '#FEE08B', '#FDAE61', '#F46D43', '#D53E4F', '#9E0142'];

@@ -108,7 +108,7 @@ export default function YearOverYearChart({ params, measure, range, order, onDri
           </div>
           <div className="facets">
             {panels.map((p) => (
-              <YearPanel key={p.key} panel={p} years={shownYears} last={last} yearColor={yearColor} extent={extent} measure={measure} hoverYear={hoverYear} showTitle={panels.length > 1} onDrill={onDrill} dim={active != null && p.key !== active} onTitle={onFocus} />
+              <YearPanel key={p.key} panel={p} years={shownYears} last={last} yearColor={yearColor} extent={extent} measure={measure} hoverYear={hoverYear} showTitle={panels.length > 1} onDrill={onDrill} dim={active != null && !active.has(p.key)} onTitle={onFocus} />
             ))}
           </div>
           {measure.aggregation === 'sum' && <p className="muted small">A csonka (részben betöltött) hónapok összegei nem szerepelnek.</p>}
@@ -206,7 +206,7 @@ function YearPanel({ panel, years, last, yearColor, extent, measure, hoverYear, 
     <figure className={dim ? 'facet dim' : 'facet'} ref={wrapRef}>
       {showTitle && (
         <figcaption>
-          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Csak ennek a kiemelése · újabb kattintás: vissza">
+          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
             {panel.name}
           </button>
         </figcaption>

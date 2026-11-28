@@ -7,6 +7,7 @@ import { formatValue } from '../utils/format.js';
 import { axisTimeFormat, formatPeriod, grainInterval, parsePeriod } from '../utils/time.js';
 import { showTip } from './ChoroplethMap.jsx';
 import { useTheme } from '../utils/theme.js';
+import LegendClear from './LegendClear.jsx';
 
 const roundedTopBar = (x, y, w, h, r) => {
   r = Math.min(r, w / 2, Math.abs(h));
@@ -41,13 +42,13 @@ export default function TimeSeriesChart({ cube, loading, measure, grain, order, 
 
   // Az ábrán használt grain a ténylegesen betöltött adaté (a válasz megérkezéséig a régit mutatjuk).
   const dataGrain = cube?.grain ?? grain;
-  const active = activeFocus(focus, members);
+  const active = useMemo(() => activeFocus(focus, members), [focus, members]);
 
   useEffect(() => {
     const svg = d3.select(svgRef.current);
     svg.selectAll('*').remove();
     if (!periods.length) return;
-    const dim = (m) => active != null && m.key !== active;
+    const dim = (m) => active != null && !active.has(m.key);
     const paint = (m) => (dim(m) ? mutedSeries() : m.color);
 
     const innerW = width - margin.left - margin.right;
@@ -233,15 +234,16 @@ export default function TimeSeriesChart({ cube, loading, measure, grain, order, 
               key={m.key}
               data-series={m.key}
               role="listitem"
-              className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
-              aria-pressed={m.key === active}
-              title={active == null ? 'Csak ennek a megjelenítése' : 'Vissza az eredeti kijelöléshez'}
+              className={active != null && !active.has(m.key) ? 'legend-item dim' : 'legend-item'}
+              aria-pressed={!!active?.has(m.key)}
+              title={active?.has(m.key) ? 'Kivétel a kijelölésből' : 'Hozzáadás a kijelöléshez'}
               onClick={() => onFocus(m.key)}
             >
               <span className="swatch" style={{ background: m.color }} />
               {m.name}
             </button>
           ))}
+          <LegendClear active={active} onClear={() => onFocus(null)} />
         </div>
       )}
       {loading && <div className="overlay-loading">Frissítés…</div>}

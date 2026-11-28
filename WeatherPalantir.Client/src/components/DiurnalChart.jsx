@@ -9,6 +9,7 @@ import { formatValue } from '../utils/format.js';
 import { parsePeriod } from '../utils/time.js';
 import { showTip } from './ChoroplethMap.jsx';
 import { useTheme } from '../utils/theme.js';
+import LegendClear from './LegendClear.jsx';
 
 /** Több paraméter esetén egyszerre ennyi tag (helyszín / régió / ország) kap saját panelt. */
 const MAX_PANELS = 6;
@@ -54,13 +55,13 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
         key: 'all',
         name: defs[0].label,
         series: [...members]
-          .map((m) => ({ key: m.key, name: m.name, color: m.color, dim: active != null && m.key !== active, values: HOURS.map((h) => m.byHour.get(h)?.[defs[0].key] ?? null) }))
+          .map((m) => ({ key: m.key, name: m.name, color: m.color, dim: active != null && !active.has(m.key), values: HOURS.map((h) => m.byHour.get(h)?.[defs[0].key] ?? null) }))
           .sort((a, b) => b.dim - a.dim),
       }]
     : members.slice(0, MAX_PANELS).map((m) => ({
         key: m.key,
         name: m.name,
-        dim: active != null && m.key !== active,
+        dim: active != null && !active.has(m.key),
         series: defs.map((d, i) => ({ key: d.key, name: d.label, color: palette[i % palette.length], dim: false, values: HOURS.map((h) => m.byHour.get(h)?.[d.key] ?? null) })),
       }));
   const hidden = single ? 0 : Math.max(0, members.length - MAX_PANELS);
@@ -81,9 +82,9 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
                 key={m.key}
                 data-series={m.key}
                 role="listitem"
-                className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
-                aria-pressed={m.key === active}
-                title={active == null ? 'Csak ennek a megjelenítése' : 'Vissza az eredeti kijelöléshez'}
+                className={active != null && !active.has(m.key) ? 'legend-item dim' : 'legend-item'}
+                aria-pressed={!!active?.has(m.key)}
+                title={active?.has(m.key) ? 'Kivétel a kijelölésből' : 'Hozzáadás a kijelöléshez'}
                 onClick={() => onFocus(m.key)}
               >
                 <span className="swatch" style={{ background: m.color }} />
@@ -96,6 +97,7 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
                 {d.label}
               </span>
             ))}
+          <LegendClear active={active} onClear={() => onFocus(null)} />
       </div>
       {cube.error && <div className="alert error">{cube.error.message}</div>}
       {cube.loading && <div className="overlay-loading">Frissítés…</div>}
@@ -143,7 +145,7 @@ function DiurnalPanel({ panel, domain, unit, measure, showTitle, onTitle }) {
     <figure className={panel.dim ? 'facet dim' : 'facet'} ref={wrapRef}>
       {showTitle && (
         <figcaption>
-          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Csak ennek a kiemelése · újabb kattintás: vissza">
+          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
             {panel.name}
           </button>
         </figcaption>

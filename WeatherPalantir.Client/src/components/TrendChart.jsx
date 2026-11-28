@@ -9,6 +9,7 @@ import { formatValue } from '../utils/format.js';
 import { parsePeriod } from '../utils/time.js';
 import { showTip } from './ChoroplethMap.jsx';
 import { useTheme } from '../utils/theme.js';
+import LegendClear from './LegendClear.jsx';
 
 const signed = d3.format('+,.2f');
 
@@ -70,13 +71,13 @@ export default function TrendChart({ params, measure, range, order, onDrill, foc
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a téma a memberColor() eredményét változtatja
   }, [cube.data, measure, order, mode, theme]);
 
-  const active = activeFocus(focus, members);
+  const active = useMemo(() => activeFocus(focus, members), [focus, members]);
 
   useEffect(() => {
     const svg = d3.select(svgRef.current);
     svg.selectAll('*').remove();
     if (!years.length) return;
-    const dim = (m) => active != null && m.key !== active;
+    const dim = (m) => active != null && !active.has(m.key);
     const paint = (m) => (dim(m) ? mutedSeries() : m.color);
 
     const innerW = width - margin.left - margin.right;
@@ -185,9 +186,9 @@ export default function TrendChart({ params, measure, range, order, onDrill, foc
               key={m.key}
               data-series={m.key}
               role="listitem"
-              className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
-              aria-pressed={m.key === active}
-              title={active == null ? 'Csak ennek a megjelenítése' : 'Vissza az eredeti kijelöléshez'}
+              className={active != null && !active.has(m.key) ? 'legend-item dim' : 'legend-item'}
+              aria-pressed={!!active?.has(m.key)}
+              title={active?.has(m.key) ? 'Kivétel a kijelölésből' : 'Hozzáadás a kijelöléshez'}
               onClick={() => onFocus(m.key)}
             >
               <span className="swatch" style={{ background: m.color }} />
@@ -195,6 +196,7 @@ export default function TrendChart({ params, measure, range, order, onDrill, foc
               {m.fit && <span className="muted">· {signed(m.fit.slope * 10)} {measure.unit} / évtized</span>}
             </button>
           ))}
+          <LegendClear active={active} onClear={() => onFocus(null)} />
         </div>
       )}
       {cube.error && <div className="alert error">{cube.error.message}</div>}

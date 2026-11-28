@@ -17,7 +17,7 @@ export default function CompassPanel({ cube, period, grain, order, focus, onFocu
           const dir = r.values.windDirection;
           const color = memberColor(r.memberKey, order);
           return (
-            <figure key={r.memberKey} className={active != null && r.memberKey !== active ? 'compass dim' : 'compass'}>
+            <figure key={r.memberKey} className={active != null && !active.has(r.memberKey) ? 'compass dim' : 'compass'}>
               <svg viewBox="-60 -60 120 120" width="120" height="120" role="img" aria-label={`${r.memberName}: ${dir ?? '–'} fok`}>
                 <circle r="50" className="compass-ring" />
                 {[0, 90, 180, 270].map((a) => (
@@ -34,7 +34,7 @@ export default function CompassPanel({ cube, period, grain, order, focus, onFocu
                 <circle r="4" className="compass-hub" />
               </svg>
               <figcaption>
-                <button className="facet-title" onClick={() => onFocus(r.memberKey)} title="Csak ennek a kiemelése · újabb kattintás: vissza">{r.memberName}</button>
+                <button className="facet-title" onClick={() => onFocus(r.memberKey)} title="Kiemelés be / ki – több tag is kijelölhető">{r.memberName}</button>
                 <span className="muted">{dir != null ? `${Math.round(dir)}° (${compassPoint(dir)}) felől` : '–'}</span>
               </figcaption>
             </figure>

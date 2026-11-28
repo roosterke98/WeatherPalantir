@@ -82,10 +82,10 @@ export default function CorrelationMatrix({ params, paramsKey, measures, selecte
           </div>
           <div className="corr-grid">
             {panels.map((p) => (
-              <figure key={p.key} className={active != null && p.key !== active ? 'facet dim' : 'facet'}>
+              <figure key={p.key} className={active != null && !active.has(p.key) ? 'facet dim' : 'facet'}>
                 {panels.length > 1 && (
                   <figcaption>
-                    <button className="facet-title" onClick={() => onTitle(p.key)} title="Csak ennek a kiemelése · újabb kattintás: vissza">
+                    <button className="facet-title" onClick={() => onTitle(p.key)} title="Kiemelés be / ki – több tag is kijelölhető">
                       {p.name}
                     </button>
                   </figcaption>

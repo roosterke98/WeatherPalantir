@@ -105,7 +105,7 @@ export default function Heatmap({ params, paramsKey, measure, order, onDrill, fo
           <ColorLegend color={color} measure={measure} caption={mode.caption} />
           <div className="facets">
             {panels.map((p) => (
-              <HeatPanel key={p.key} panel={p} mode={mode} rowKeys={rowKeys} color={color} measure={measure} showTitle={panels.length > 1} onCell={clickable ? onDrill : null} dim={active != null && p.key !== active} onTitle={onFocus} />
+              <HeatPanel key={p.key} panel={p} mode={mode} rowKeys={rowKeys} color={color} measure={measure} showTitle={panels.length > 1} onCell={clickable ? onDrill : null} dim={active != null && !active.has(p.key)} onTitle={onFocus} />
             ))}
           </div>
           {hidden > 0 && <p className="muted small">További {hidden} tag nem fért ki – szűkítsd a földrajzi szeletet.</p>}
@@ -134,7 +134,7 @@ function HeatPanel({ panel, mode, rowKeys, color, measure, showTitle, onCell, di
     <figure className={dim ? 'facet dim' : 'facet'} ref={wrapRef}>
       {showTitle && (
         <figcaption>
-          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Csak ennek a kiemelése · újabb kattintás: vissza">
+          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
             {panel.name}
           </button>
         </figcaption>

@@ -30,11 +30,12 @@ export function cumulativeCube(cube, source, key) {
 }
 
 /**
- * Összefoglaló érték a csempékhez: a tagok értékeinek átlaga, kiemelés esetén csak a kiemelt tagé.
+ * Összefoglaló érték a csempékhez: a tagok értékeinek átlaga, kiemelés esetén csak a kiemelt tagoké.
  * Visszaadja az értéket és azt, hogy mire vonatkozik.
  */
 export function summarize(items, focus, fn) {
-  const picked = focus != null && items.some((m) => m.key === focus) ? items.filter((m) => m.key === focus) : items;
+  const selected = items.filter((m) => focus?.includes(m.key));
+  const picked = selected.length ? selected : items;
   const values = picked.map(fn).filter((v) => v != null && Number.isFinite(v));
   return {
     value: values.length ? d3.mean(values) : null,

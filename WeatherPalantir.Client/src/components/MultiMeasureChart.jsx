@@ -9,6 +9,7 @@ import { formatValue } from '../utils/format.js';
 import { axisTimeFormat, formatPeriod, grainInterval, parsePeriod } from '../utils/time.js';
 import { showTip } from './ChoroplethMap.jsx';
 import { useTheme } from '../utils/theme.js';
+import LegendClear from './LegendClear.jsx';
 
 /** Egyszerre ennyi paraméter hasonlítható össze. */
 export const MAX_COMPARE = 4;
@@ -51,7 +52,7 @@ export default function MultiMeasureChart({ params, paramsKey, measures, selecte
   }, [cube.data, order, theme]);
 
   const dataGrain = cube.data?.grain ?? params.grain;
-  const active = activeFocus(focus, members);
+  const active = useMemo(() => activeFocus(focus, members), [focus, members]);
   const drawn = (cube.data?.measures ?? []).map((k) => options.find((m) => m.key === k)).filter(Boolean);
   const height = margin.top + drawn.length * (TITLE_H + PANEL_H + GAP) + margin.bottom;
 
@@ -59,7 +60,7 @@ export default function MultiMeasureChart({ params, paramsKey, measures, selecte
     const svg = d3.select(svgRef.current);
     svg.selectAll('*').remove();
     if (!periods.length || !drawn.length) return;
-    const dim = (m) => active != null && m.key !== active;
+    const dim = (m) => active != null && !active.has(m.key);
     const paint = (m) => (dim(m) ? mutedSeries() : m.color);
 
     const innerW = width - margin.left - margin.right;
@@ -216,15 +217,16 @@ export default function MultiMeasureChart({ params, paramsKey, measures, selecte
               key={m.key}
               data-series={m.key}
               role="listitem"
-              className={active != null && m.key !== active ? 'legend-item dim' : 'legend-item'}
-              aria-pressed={m.key === active}
-              title={active == null ? 'Csak ennek a megjelenítése' : 'Vissza az eredeti kijelöléshez'}
+              className={active != null && !active.has(m.key) ? 'legend-item dim' : 'legend-item'}
+              aria-pressed={!!active?.has(m.key)}
+              title={active?.has(m.key) ? 'Kivétel a kijelölésből' : 'Hozzáadás a kijelöléshez'}
               onClick={() => onFocus(m.key)}
             >
               <span className="swatch" style={{ background: m.color }} />
               {m.name}
             </button>
           ))}
+          <LegendClear active={active} onClear={() => onFocus(null)} />
         </div>
       )}
       {cube.error && <div className="alert error">{cube.error.message}</div>}

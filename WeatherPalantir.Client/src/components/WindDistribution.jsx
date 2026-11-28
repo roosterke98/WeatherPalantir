@@ -4,6 +4,7 @@ import { useSeriesHover } from '../hooks/useSeriesHover.js';
 import { useWidth } from '../hooks/useSize.js';
 import { activeFocus, mutedSeries } from '../utils/colors.js';
 import { showTip } from './ChoroplethMap.jsx';
+import LegendClear from './LegendClear.jsx';
 
 /** Egy általános szélturbina jellemző sebességei (m/s): indulási, névleges és leállási. */
 export const TURBINE = { cutIn: 3, rated: 12, cutOut: 25 };
@@ -74,7 +75,7 @@ export default function WindDistribution({ stats, colorOf, height: hub, focus, o
   const y = d3.scaleLinear([0, d3.max(stats, (s) => d3.max(s.classes.values())) || 0.1], [innerH, 0]).nice(5);
   const classes = d3.range(0, maxClass + 1);
   const pathOf = (s) => d3.line().x((c) => x(c + 0.5)).y((c) => y(s.classes.get(c) ?? 0)).curve(d3.curveMonotoneX)(classes);
-  const series = [...stats].map((s) => ({ ...s, color: colorOf(s.key), dim: active != null && s.key !== active })).sort((a, b) => b.dim - a.dim);
+  const series = [...stats].map((s) => ({ ...s, color: colorOf(s.key), dim: active != null && !active.has(s.key) })).sort((a, b) => b.dim - a.dim);
   const shown = series.filter((s) => !s.dim);
   const marks = [
     { v: TURBINE.cutIn, label: 'indulás' },
@@ -86,7 +87,7 @@ export default function WindDistribution({ stats, colorOf, height: hub, focus, o
     const rect = event.currentTarget.getBoundingClientRect();
     const c = Math.max(0, Math.min(maxClass, Math.floor(x.invert(event.clientX - rect.left))));
     setHover(c);
-    const lines = [`<strong>${c}–${c + 1} m/s</strong> <span class="muted">(${hub} m magasan)</span>`, ...stats.filter((s) => active == null || s.key === active).map((s) => `<span class="swatch" style="background:${colorOf(s.key)}"></span>${s.name}: <b>${pct(s.classes.get(c) ?? 0)}</b>`)];
+    const lines = [`<strong>${c}–${c + 1} m/s</strong> <span class="muted">(${hub} m magasan)</span>`, ...stats.filter((s) => active == null || active.has(s.key)).map((s) => `<span class="swatch" style="background:${colorOf(s.key)}"></span>${s.name}: <b>${pct(s.classes.get(c) ?? 0)}</b>`)];
     showTip(d3.select(tipRef.current), event.nativeEvent, wrapRef.current, lines.join('<br>'));
   };
   const leave = () => {
@@ -105,9 +106,9 @@ export default function WindDistribution({ stats, colorOf, height: hub, focus, o
               key={s.key}
               data-series={s.key}
               role="listitem"
-              className={active != null && s.key !== active ? 'legend-item dim' : 'legend-item'}
-              aria-pressed={s.key === active}
-              title={active == null ? 'Csak ennek a megjelenítése' : 'Vissza az eredeti kijelöléshez'}
+              className={active != null && !active.has(s.key) ? 'legend-item dim' : 'legend-item'}
+              aria-pressed={!!active?.has(s.key)}
+              title={active?.has(s.key) ? 'Kivétel a kijelölésből' : 'Hozzáadás a kijelöléshez'}
               onClick={() => onFocus(s.key)}
             >
               <span className="swatch" style={{ background: colorOf(s.key) }} />
@@ -115,6 +116,7 @@ export default function WindDistribution({ stats, colorOf, height: hub, focus, o
               <span className="muted">· {d3.format('.1f')(s.mean)} m/s · {d3.format('.0%')(s.capacity)}</span>
             </button>
           ))}
+          <LegendClear active={active} onClear={() => onFocus(null)} />
         </div>
       )}
       {loading && <div className="overlay-loading">Frissítés…</div>}
