@@ -3,11 +3,12 @@ import * as d3 from 'd3';
 import { api } from '../api.js';
 import { useFetch } from '../hooks/useFetch.js';
 import { useWidth } from '../hooks/useSize.js';
-import { activeFocus, isDark } from '../utils/colors.js';
+import { activeFocus, isDark, memberColor, mutedSeries } from '../utils/colors.js';
 import { formatValue } from '../utils/format.js';
 import { parsePeriod } from '../utils/time.js';
 import { showTip } from './ChoroplethMap.jsx';
 import { useTheme } from '../utils/theme.js';
+import LegendClear from './LegendClear.jsx';
 
 const MAX_PANELS = 6;
 const MONTHS = d3.range(12);
@@ -25,8 +26,9 @@ const isComplete = (row, period) => {
  * és az évek közötti eltérés egyszerre látszik. A teljes betöltött időszakot mutatja (az időszak-szűrőtől
  * függetlenül), tagonként (helyszín / régió / ország) külön panelen, közös értéktengellyel.
  * A jelmagyarázatban egy évre kattintva csak a kijelölt évek maradnak; az „Összes év” visszaállítja a nézetet.
+ * Pivot: évenként egy panel, tagonként egy vonal.
  */
-export default function YearOverYearChart({ params, measure, range, order, onDrill, focus, onFocus }) {
+export default function YearOverYearChart({ params, measure, range, order, onDrill, focus, onFocus, pivot = false }) {
   const theme = useTheme();
   const [hoverYear, setHoverYear] = useState(null);
   const [picked, setPicked] = useState([]);
@@ -45,6 +47,7 @@ export default function YearOverYearChart({ params, measure, range, order, onDri
       .map(([key, rs]) => ({
         key,
         name: rs[0].memberName,
+        color: memberColor(key, order),
         byYear: d3.rollup(rs, (v) => v[0].value, (r) => r.date.getFullYear(), (r) => r.date.getMonth()),
         mean: d3.rollup(rs, (v) => d3.mean(v, (r) => r.value), (r) => r.date.getMonth()),
       }))
@@ -60,24 +63,48 @@ export default function YearOverYearChart({ params, measure, range, order, onDri
       if (isDark() && c.l < 0.55) c.l = 0.55;
       return c.formatHex();
     };
-    return { panels: all.slice(0, MAX_PANELS), hidden: Math.max(0, all.length - MAX_PANELS), years, last, yearColor, extent: d3.extent(rows, (r) => r.value) };
+    return { members: all, years, yearColor, extent: d3.extent(rows, (r) => r.value) };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a színek témafüggők
   }, [cube.data, measure, order, theme]);
 
-  if (!supported) return <div className="empty">A szélirányhoz nem készül éves összehasonlítás – válassz másik paramétert.</div>;
-
-  const { panels, years, yearColor, extent, hidden } = model;
-  const active = activeFocus(focus, panels);
-  const shownYears = picked.length ? years.filter((yr) => picked.includes(yr)) : years;
+  const { members, years, yearColor, extent } = model;
+  const active = useMemo(() => activeFocus(focus, members), [focus, members]);
+  const shownYears = useMemo(() => (picked.length ? years.filter((yr) => picked.includes(yr)) : years), [picked, years]);
   const last = shownYears[shownYears.length - 1];
   const togglePicked = (yr) => setPicked((p) => (p.includes(yr) ? p.filter((x) => x !== yr) : [...p, yr]));
+  const isDim = (key) => active != null && !active.has(key);
+
+  // Normál nézet: tagonként egy panel, évenként egy vonal (a kiemelt vagy a legutóbbi év felül).
+  // Pivot: évenként egy panel (a legutóbbiak), tagonként egy vonal a tag saját színével.
+  const all = useMemo(() => (pivot
+    ? [...shownYears].reverse().map((yr) => ({
+        key: String(yr),
+        name: String(yr),
+        year: yr,
+        series: members.map((m) => ({ key: m.key, name: m.name, color: isDim(m.key) ? mutedSeries() : m.color, values: m.byYear.get(yr), faded: isDim(m.key) })),
+      }))
+    : members.map((m) => {
+        const top = hoverYear != null && shownYears.includes(hoverYear) ? hoverYear : last;
+        return {
+          key: m.key,
+          name: m.name,
+          dim: isDim(m.key),
+          mean: m.mean,
+          top: String(top),
+          series: shownYears.map((yr) => ({ key: String(yr), name: String(yr), year: yr, color: yearColor(yr), values: m.byYear.get(yr), faded: hoverYear != null && yr !== hoverYear && shownYears.includes(hoverYear) })),
+        };
+      })), [pivot, members, shownYears, hoverYear, last, active, yearColor]);
+  const panels = all.slice(0, MAX_PANELS);
+  const hidden = Math.max(0, all.length - MAX_PANELS);
+
+  if (!supported) return <div className="empty">A szélirányhoz nem készül éves összehasonlítás – válassz másik paramétert.</div>;
 
   return (
     <div className="chart-wrap">
       {cube.error && <div className="alert error">{cube.error.message}</div>}
       {cube.loading && <div className="overlay-loading">Frissítés…</div>}
-      {!cube.loading && !panels.length && <div className="empty">Nincs adat a kijelölt szeletben.</div>}
-      {panels.length > 0 && (
+      {!cube.loading && !members.length && <div className="empty">Nincs adat a kijelölt szeletben.</div>}
+      {members.length > 0 && (
         <>
           <div className="legend" role="list" onPointerLeave={() => setHoverYear(null)}>
             {years.map((yr) => (
@@ -85,41 +112,69 @@ export default function YearOverYearChart({ params, measure, range, order, onDri
                 key={yr}
                 role="listitem"
                 aria-pressed={picked.includes(yr)}
-                className={`legend-item year${picked.includes(yr) ? ' picked' : ''}${(picked.length && !picked.includes(yr)) || (hoverYear != null && hoverYear !== yr) ? ' dim' : ''}`}
+                className={`legend-item year${picked.includes(yr) ? ' picked' : ''}${(picked.length && !picked.includes(yr)) || (!pivot && hoverYear != null && hoverYear !== yr) ? ' dim' : ''}`}
                 title={picked.includes(yr) ? 'Kivétel a kijelölésből' : 'Csak a kijelölt évek megjelenítése'}
                 onPointerEnter={() => setHoverYear(yr)}
                 onFocus={() => setHoverYear(yr)}
                 onBlur={() => setHoverYear(null)}
                 onClick={() => togglePicked(yr)}
               >
-                <span className="swatch" style={{ background: yearColor(yr) }} />
+                {!pivot && <span className="swatch" style={{ background: yearColor(yr) }} />}
                 {yr}
               </button>
             ))}
-            <span role="listitem" className="legend-item static">
-              <span className="swatch dashed" />
-              többéves átlag
-            </span>
+            {!pivot && (
+              <span role="listitem" className="legend-item static">
+                <span className="swatch dashed" />
+                többéves átlag
+              </span>
+            )}
             {picked.length > 0 && (
               <button className="btn small" onClick={() => setPicked([])}>
                 ← Összes év
               </button>
             )}
           </div>
+          {pivot && members.length > 1 && (
+            <div className="legend" role="list">
+              {members.map((m) => (
+                <button
+                  key={m.key}
+                  role="listitem"
+                  className={isDim(m.key) ? 'legend-item dim' : 'legend-item'}
+                  aria-pressed={!!active?.has(m.key)}
+                  title={active?.has(m.key) ? 'Kivétel a kijelölésből' : 'Hozzáadás a kijelöléshez'}
+                  onClick={() => onFocus(m.key)}
+                >
+                  <span className="swatch" style={{ background: m.color }} />
+                  {m.name}
+                </button>
+              ))}
+              <LegendClear active={active} onClear={() => onFocus(null)} />
+            </div>
+          )}
           <div className="facets">
             {panels.map((p) => (
-              <YearPanel key={p.key} panel={p} years={shownYears} last={last} yearColor={yearColor} extent={extent} measure={measure} hoverYear={hoverYear} showTitle={panels.length > 1} onDrill={onDrill} dim={active != null && !active.has(p.key)} onTitle={onFocus} />
+              <MonthPanel
+                key={p.key}
+                panel={p}
+                extent={extent}
+                measure={measure}
+                showTitle={pivot || panels.length > 1}
+                onDrill={onDrill}
+                onTitle={pivot ? null : onFocus}
+              />
             ))}
           </div>
           {measure.aggregation === 'sum' && <p className="muted small">A csonka (részben betöltött) hónapok összegei nem szerepelnek.</p>}
-          {hidden > 0 && <p className="muted small">További {hidden} tag nem fért ki – szűkítsd a földrajzi szeletet.</p>}
+          {hidden > 0 && <p className="muted small">További {hidden} {pivot ? 'év nem fért ki – jelölj ki éveket a jelmagyarázatban.' : 'tag nem fért ki – szűkítsd a földrajzi szeletet.'}</p>}
         </>
       )}
     </div>
   );
 }
 
-function YearPanel({ panel, years, last, yearColor, extent, measure, hoverYear, showTitle, onDrill, dim, onTitle }) {
+function MonthPanel({ panel, extent, measure, showTitle, onDrill, onTitle }) {
   const [wrapRef, width] = useWidth(480);
   const svgRef = useRef(null);
   const tipRef = useRef(null);
@@ -142,37 +197,37 @@ function YearPanel({ panel, years, last, yearColor, extent, measure, hoverYear, 
     g.append('text').attr('class', 'axis-title').attr('x', -margin.left + 4).attr('y', -2).text(measure.unit);
 
     const line = d3.line().defined((d) => d[1] != null).x((d) => x(d[0])).y((d) => y(d[1])).curve(d3.curveMonotoneX);
-    // A kiemelt (vagy a legutóbbi) év kerül felülre.
-    const hovering = hoverYear != null && years.includes(hoverYear);
-    const top = hovering ? hoverYear : last;
-    for (const yr of [...years].sort((a, b) => (a === top) - (b === top))) {
-      const vals = panel.byYear.get(yr);
-      if (!vals) continue;
-      const pts = MONTHS.map((m) => [m, vals.get(m) ?? null]);
-      const emphasized = yr === top;
-      const faded = hovering && yr !== top;
-      const series = g.append('g').attr('opacity', faded ? 0.18 : 1);
-      series.append('path').attr('class', 'line').attr('stroke', yearColor(yr)).attr('stroke-width', emphasized ? 2.5 : 1.5).attr('d', line(pts));
+    // A kiemelt sorozat kerül felülre, a kiszürkítettek alulra.
+    const order = [...panel.series].sort((a, b) => (b.faded - a.faded) || ((a.key === panel.top) - (b.key === panel.top)));
+    for (const s of order) {
+      if (!s.values) continue;
+      const pts = MONTHS.map((m) => [m, s.values.get(m) ?? null]);
+      const emphasized = s.key === panel.top;
+      const series = g.append('g').attr('opacity', s.faded ? (panel.top ? 0.18 : 0.45) : 1);
+      series.append('path').attr('class', 'line').attr('stroke', s.color).attr('stroke-width', emphasized ? 2.5 : 1.5).attr('d', line(pts));
       // Egyetlen hónapnyi (szakadozott) adat vonal nélkül is látszódjon.
       series
         .selectAll('circle')
         .data(pts.filter((d, i) => d[1] != null && (emphasized || (pts[i - 1]?.[1] == null && pts[i + 1]?.[1] == null))))
         .join('circle')
         .attr('class', 'dot')
-        .attr('fill', yearColor(yr))
+        .attr('fill', s.color)
         .attr('cx', (d) => x(d[0]))
         .attr('cy', (d) => y(d[1]))
         .attr('r', emphasized ? 4 : 3);
       if (emphasized) {
         const end = [...pts].reverse().find((d) => d[1] != null);
-        if (end) g.append('text').attr('class', 'direct-label').attr('x', x(end[0]) + 8).attr('y', y(end[1]) + 4).text(yr);
+        if (end) g.append('text').attr('class', 'direct-label').attr('x', x(end[0]) + 8).attr('y', y(end[1]) + 4).text(s.name);
       }
     }
-    g.append('path').attr('class', 'mean-line').attr('d', line(MONTHS.map((m) => [m, panel.mean.get(m) ?? null])));
+    if (panel.mean) g.append('path').attr('class', 'mean-line').attr('d', line(MONTHS.map((m) => [m, panel.mean.get(m) ?? null])));
 
     const cross = g.append('line').attr('class', 'crosshair').attr('y1', 0).attr('y2', innerH).style('opacity', 0);
     const tip = d3.select(tipRef.current);
     const monthAt = (event) => d3.least(MONTHS, (m) => Math.abs(x(m) - d3.pointer(event, g.node())[0]));
+    // Lefúrás: pivot nézetben a panel évébe, egyébként a kiemelt (alapból a legutóbbi) évbe.
+    const drillYear = (m) =>
+      panel.year ?? [panel.top, ...panel.series.map((s) => s.key).reverse()].map(Number).find((yr) => panel.series.find((s) => s.year === yr)?.values?.get(m) != null);
     g.append('rect')
       .attr('class', 'hover-area')
       .attr('width', innerW)
@@ -182,11 +237,11 @@ function YearPanel({ panel, years, last, yearColor, extent, measure, hoverYear, 
         const m = monthAt(event);
         cross.attr('x1', x(m)).attr('x2', x(m)).style('opacity', 1);
         const lines = [`<strong>${panel.name} · ${monthLong(m)}</strong>`];
-        for (const yr of [...years].reverse()) {
-          const v = panel.byYear.get(yr)?.get(m);
-          if (v != null) lines.push(`<span class="swatch" style="background:${yearColor(yr)}"></span>${yr}: <b>${formatValue(v, measure)}</b>`);
+        for (const s of [...panel.series].reverse()) {
+          const v = s.values?.get(m);
+          if (v != null && !(panel.year && s.faded)) lines.push(`<span class="swatch" style="background:${s.color}"></span>${s.name}: <b>${formatValue(v, measure)}</b>`);
         }
-        lines.push(`<span class="muted">Többéves átlag: ${formatValue(panel.mean.get(m), measure)}</span>`);
+        if (panel.mean) lines.push(`<span class="muted">Többéves átlag: ${formatValue(panel.mean.get(m), measure)}</span>`);
         showTip(tip, event, wrapRef.current, lines.join('<br>'));
       })
       .on('pointerleave', () => {
@@ -194,24 +249,27 @@ function YearPanel({ panel, years, last, yearColor, extent, measure, hoverYear, 
         tip.style('opacity', 0);
       })
       .on('click', (event) => {
-        // Kattintás: lefúrás a kiemelt (alapból a legutóbbi) év adott hónapjába.
         const m = monthAt(event);
-        const yr = [top, ...[...years].reverse()].find((c) => panel.byYear.get(c)?.get(m) != null);
+        const yr = drillYear(m);
         if (yr != null) onDrill(new Date(yr, m, 1), 'month');
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panel, years, last, yearColor, extent, measure, hoverYear, width, onDrill, wrapRef]);
+  }, [panel, extent, measure, width, onDrill, wrapRef]);
 
   return (
-    <figure className={dim ? 'facet dim' : 'facet'} ref={wrapRef}>
+    <figure className={panel.dim ? 'facet dim' : 'facet'} ref={wrapRef}>
       {showTitle && (
         <figcaption>
-          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
-            {panel.name}
-          </button>
+          {onTitle ? (
+            <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
+              {panel.name}
+            </button>
+          ) : (
+            <span className="facet-title static">{panel.name}</span>
+          )}
         </figcaption>
       )}
-      <svg ref={svgRef} width={width} height={height} role="img" aria-label={`${measure.label} évenként, havi bontásban – ${panel.name}`} />
+      <svg ref={svgRef} width={width} height={height} role="img" aria-label={`${measure.label} havi bontásban – ${panel.name}`} />
       <div ref={tipRef} className="tooltip" />
     </figure>
   );

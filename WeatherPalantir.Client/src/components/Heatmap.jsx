@@ -28,7 +28,8 @@ const MODES = {
     col: (p) => p.getMonth(),
     rowLabel: d3.timeFormat('%Y'),
     colEvery: 1,
-    caption: 'Sor: év · Oszlop: hónap',
+    rowName: 'év',
+    colName: 'hónap',
   },
   day: {
     cellGrain: 'day',
@@ -37,7 +38,8 @@ const MODES = {
     col: (p) => p.getDate() - 1,
     rowLabel: d3.timeFormat('%Y. %b'),
     colEvery: 2,
-    caption: 'Sor: hónap · Oszlop: nap',
+    rowName: 'hónap',
+    colName: 'nap',
   },
   hour: {
     cellGrain: 'hour',
@@ -46,7 +48,8 @@ const MODES = {
     col: (p) => p.getHours(),
     rowLabel: d3.timeFormat('%b %-d.'),
     colEvery: 3,
-    caption: 'Sor: nap · Oszlop: óra',
+    rowName: 'nap',
+    colName: 'óra',
   },
 };
 
@@ -55,8 +58,9 @@ export const heatmapMode = (grain) => (grain === 'hour' ? 'hour' : grain === 'da
 /**
  * Hőtérkép tagonként (helyszín / régió / ország) egy panellel, közös színskálával, így a helyszínek
  * és az évek mintázatai egymás mellett olvashatók. Kattintás egy cellára: időbeli lefúrás a cella periódusába.
+ * Pivot: a sorok és az oszlopok felcserélése.
  */
-export default function Heatmap({ params, paramsKey, measure, order, onDrill, focus, onFocus }) {
+export default function Heatmap({ params, paramsKey, measure, order, onDrill, focus, onFocus, pivot = false }) {
   const theme = useTheme();
   const mode = MODES[heatmapMode(params.grain)];
   const supported = measure.key !== 'windDirection';
@@ -102,10 +106,10 @@ export default function Heatmap({ params, paramsKey, measure, order, onDrill, fo
       {!cube.loading && !panels.length && <div className="empty">Nincs adat a kijelölt szeletben.</div>}
       {panels.length > 0 && color && (
         <>
-          <ColorLegend color={color} measure={measure} caption={mode.caption} />
+          <ColorLegend color={color} measure={measure} caption={pivot ? `Sor: ${mode.colName} · Oszlop: ${mode.rowName}` : `Sor: ${mode.rowName} · Oszlop: ${mode.colName}`} />
           <div className="facets">
             {panels.map((p) => (
-              <HeatPanel key={p.key} panel={p} mode={mode} rowKeys={rowKeys} color={color} measure={measure} showTitle={panels.length > 1} onCell={clickable ? onDrill : null} dim={active != null && !active.has(p.key)} onTitle={onFocus} />
+              <HeatPanel key={p.key} panel={p} mode={mode} pivot={pivot} rowKeys={rowKeys} color={color} measure={measure} showTitle={panels.length > 1} onCell={clickable ? onDrill : null} dim={active != null && !active.has(p.key)} onTitle={onFocus} />
             ))}
           </div>
           {hidden > 0 && <p className="muted small">További {hidden} tag nem fért ki – szűkítsd a földrajzi szeletet.</p>}
@@ -115,19 +119,23 @@ export default function Heatmap({ params, paramsKey, measure, order, onDrill, fo
   );
 }
 
-function HeatPanel({ panel, mode, rowKeys, color, measure, showTitle, onCell, dim, onTitle }) {
+function HeatPanel({ panel, mode, pivot, rowKeys, color, measure, showTitle, onCell, dim, onTitle }) {
   const [wrapRef, width] = useWidth(480);
   const tipRef = useRef(null);
-  const labelW = 62;
+  // Az időszakok (rowKeys) és a periódusok (mode.cols) közül pivot esetén az előbbiek kerülnek az oszlopokba.
+  const periodLabels = rowKeys.map((k) => mode.rowLabel(new Date(k)));
+  const rowLabels = pivot ? mode.cols : periodLabels;
+  const colLabels = pivot ? periodLabels : mode.cols;
+  const rowIndex = new Map(rowKeys.map((k, i) => [k, i]));
+  const cellPos = (c) => (pivot ? [rowIndex.get(c.row), c.col] : [c.col, rowIndex.get(c.row)]);
+  const labelW = pivot ? 34 : 62;
   const headH = 18;
-  const nCols = mode.cols.length;
-  const cellW = (width - labelW) / nCols;
-  const rowH = Math.max(5, Math.min(22, Math.floor(440 / Math.max(1, rowKeys.length))));
+  const cellW = (width - labelW) / Math.max(1, colLabels.length);
+  const rowH = Math.max(5, Math.min(22, Math.floor(440 / Math.max(1, rowLabels.length))));
   const gap = cellW >= 8 && rowH >= 8 ? 2 : cellW >= 4 && rowH >= 6 ? 1 : 0;
   const labelEvery = Math.ceil(13 / rowH);
-  const colEvery = cellW >= 16 ? 1 : Math.max(mode.colEvery, Math.ceil(16 / cellW));
-  const rowIndex = new Map(rowKeys.map((k, i) => [k, i]));
-  const height = headH + rowKeys.length * rowH;
+  const colEvery = pivot ? Math.max(1, Math.ceil(52 / cellW)) : cellW >= 16 ? 1 : Math.max(mode.colEvery, Math.ceil(16 / cellW));
+  const height = headH + rowLabels.length * rowH;
   const hide = () => d3.select(tipRef.current).style('opacity', 0);
 
   return (
@@ -140,22 +148,22 @@ function HeatPanel({ panel, mode, rowKeys, color, measure, showTitle, onCell, di
         </figcaption>
       )}
       <svg width={width} height={height} role="img" aria-label={`${measure.label} hőtérkép – ${panel.name}`} onPointerLeave={hide}>
-        {mode.cols.map((c, i) =>
+        {colLabels.map((c, i) =>
           i % colEvery === 0 ? (
-            <text key={c} className="heat-label" x={labelW + (i + 0.5) * cellW} y={headH - 6} textAnchor="middle">{c}</text>
+            <text key={i} className="heat-label" x={labelW + (i + 0.5) * cellW} y={headH - 6} textAnchor="middle">{c}</text>
           ) : null,
         )}
-        {rowKeys.map((k, i) =>
+        {rowLabels.map((label, i) =>
           i % labelEvery === 0 ? (
-            <text key={k} className="heat-label" x={labelW - 6} y={headH + i * rowH + rowH / 2 + 4} textAnchor="end">{mode.rowLabel(new Date(k))}</text>
+            <text key={i} className="heat-label" x={labelW - 6} y={headH + i * rowH + rowH / 2 + 4} textAnchor="end">{label}</text>
           ) : null,
         )}
         {panel.cells.map((c) => (
           <rect
             key={+c.period}
             className={onCell ? 'heat-cell clickable' : 'heat-cell'}
-            x={labelW + c.col * cellW + gap / 2}
-            y={headH + rowIndex.get(c.row) * rowH + gap / 2}
+            x={labelW + cellPos(c)[0] * cellW + gap / 2}
+            y={headH + cellPos(c)[1] * rowH + gap / 2}
             width={Math.max(1, cellW - gap)}
             height={Math.max(1, rowH - gap)}
             rx={gap ? 2 : 0}

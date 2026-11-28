@@ -20,8 +20,9 @@ const hourLabel = (h) => `${String(h).padStart(2, '0')}:00`;
  * Átlagos napi menet: a kijelölt időszak óránkénti értékeinek átlaga a nap órái (0–23) szerint,
  * területdiagramként. Egy paraméternél a sorozatok a tagok (helyszín / régió / ország) egy közös ábrán;
  * több paraméternél (pl. globál-, direkt és szórt sugárzás) tagonként egy panel, a sorozatok a paraméterek.
+ * Pivot (több paraméternél): paraméterenként egy panel, a sorozatok a tagok.
  */
-export default function DiurnalChart({ params, paramsKey, defs, order, focus, onFocus }) {
+export default function DiurnalChart({ params, paramsKey, defs, order, focus, onFocus, pivot = false }) {
   const theme = useTheme();
   const wrapRef = useRef(null);
   const keys = defs.map((d) => d.key);
@@ -45,26 +46,27 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
 
   const active = activeFocus(focus, members);
   const single = defs.length === 1;
+  const byMember = single || pivot;
   const palette = categorical();
   const unit = defs[0].unit;
   const zeroBased = defs.some((d) => d.chart !== 'line');
 
-  // Egy paraméter: egy panel, tagonként egy sorozat. Több paraméter: tagonként egy panel, paraméterenként egy sorozat.
-  const panels = single
-    ? [{
-        key: 'all',
-        name: defs[0].label,
+  // Egy paraméter (vagy pivot): paraméterenként egy panel, tagonként egy sorozat. Több paraméter: tagonként egy panel, paraméterenként egy sorozat.
+  const panels = byMember
+    ? defs.map((d) => ({
+        key: d.key,
+        name: d.label,
         series: [...members]
-          .map((m) => ({ key: m.key, name: m.name, color: m.color, dim: active != null && !active.has(m.key), values: HOURS.map((h) => m.byHour.get(h)?.[defs[0].key] ?? null) }))
+          .map((m) => ({ key: m.key, name: m.name, color: m.color, dim: active != null && !active.has(m.key), values: HOURS.map((h) => m.byHour.get(h)?.[d.key] ?? null) }))
           .sort((a, b) => b.dim - a.dim),
-      }]
+      }))
     : members.slice(0, MAX_PANELS).map((m) => ({
         key: m.key,
         name: m.name,
         dim: active != null && !active.has(m.key),
         series: defs.map((d, i) => ({ key: d.key, name: d.label, color: palette[i % palette.length], dim: false, values: HOURS.map((h) => m.byHour.get(h)?.[d.key] ?? null) })),
       }));
-  const hidden = single ? 0 : Math.max(0, members.length - MAX_PANELS);
+  const hidden = byMember ? 0 : Math.max(0, members.length - MAX_PANELS);
   const all = panels.flatMap((p) => p.series.flatMap((s) => s.values)).filter((v) => v != null);
   const ext = d3.extent(all);
   // A forrásadat elhanyagolható negatív értékei (pl. −0,02 W/m² éjszaka) nem nyitnak negatív tartományt.
@@ -76,7 +78,7 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
   return (
     <div className="chart-wrap" ref={wrapRef}>
       <div className="legend" role="list">
-        {single
+        {byMember
           ? members.length > 1 && members.map((m) => (
               <button
                 key={m.key}
@@ -105,7 +107,7 @@ export default function DiurnalChart({ params, paramsKey, defs, order, focus, on
       {all.length > 0 && (
         <div className={single ? '' : 'facets'}>
           {panels.map((p) => (
-            <DiurnalPanel key={p.key} panel={p} domain={domain} unit={unit} measure={defs[0]} showTitle={!single && panels.length > 1} onTitle={onFocus} />
+            <DiurnalPanel key={p.key} panel={p} domain={domain} unit={unit} measure={defs.find((d) => d.key === p.key) ?? defs[0]} showTitle={!single && panels.length > 1} onTitle={byMember ? null : onFocus} />
           ))}
         </div>
       )}
@@ -145,9 +147,13 @@ function DiurnalPanel({ panel, domain, unit, measure, showTitle, onTitle }) {
     <figure className={panel.dim ? 'facet dim' : 'facet'} ref={wrapRef}>
       {showTitle && (
         <figcaption>
-          <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
-            {panel.name}
-          </button>
+          {onTitle ? (
+            <button className="facet-title" onClick={() => onTitle(panel.key)} title="Kiemelés be / ki – több tag is kijelölhető">
+              {panel.name}
+            </button>
+          ) : (
+            <span className="facet-title static">{panel.name}</span>
+          )}
         </figcaption>
       )}
       <svg width={width} height={height} role="img" aria-label={`Átlagos napi menet – ${panel.name}`}>

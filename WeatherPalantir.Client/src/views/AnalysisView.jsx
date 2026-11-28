@@ -19,6 +19,7 @@ import ConditionTimeline from '../components/ConditionTimeline.jsx';
 import YearOverYearChart from '../components/YearOverYearChart.jsx';
 import TrendChart from '../components/TrendChart.jsx';
 import PivotTable from '../components/PivotTable.jsx';
+import ChartCard from '../components/ChartCard.jsx';
 import LocationPicker from '../components/LocationPicker.jsx';
 import CorrelationMatrix from '../components/CorrelationMatrix.jsx';
 import DiurnalChart from '../components/DiurnalChart.jsx';
@@ -402,11 +403,8 @@ export default function AnalysisView({ meta }) {
           </section>
 
           {extra && (
-            <section className="card">
-              <div className="card-head">
-                <h2>{extra.title}</h2>
-                <span className="muted small">{extra.hint}</span>
-              </div>
+            <ChartCard title={extra.title} hint={extra.hint} pivotable={extra.kind !== 'panels' && extra.keys.length > 1}>
+              {(pivot) => (<>
               {extra.kind === 'panels' && (
                 <MultiMeasureChart
                   params={baseParams}
@@ -422,36 +420,33 @@ export default function AnalysisView({ meta }) {
                 />
               )}
               {extra.kind === 'diurnal' && (
-                <DiurnalChart params={baseParams} paramsKey={key} defs={extra.keys.map((k) => measuresByKey[k])} order={order} focus={focus} onFocus={toggleFocus} />
+                <DiurnalChart params={baseParams} paramsKey={key} defs={extra.keys.map((k) => measuresByKey[k])} order={order} focus={focus} onFocus={toggleFocus} pivot={pivot} />
               )}
               {extra.kind === 'rose' && (
                 <div className="wind-grid">
                   <WindRose data={windRose.data} loading={windRose.loading} />
-                  <DiurnalChart params={baseParams} paramsKey={key} defs={extra.keys.map((k) => measuresByKey[k])} order={order} focus={focus} onFocus={toggleFocus} />
+                  <DiurnalChart params={baseParams} paramsKey={key} defs={extra.keys.map((k) => measuresByKey[k])} order={order} focus={focus} onFocus={toggleFocus} pivot={pivot} />
                 </div>
               )}
-            </section>
+              </>)}
+            </ChartCard>
           )}
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Hőtérkép – {measure.label} ({measure.unit})</h2>
-              <span className="muted small">
-                A felbontás az időbeli szintet követi{heatmapMode(state.grain) !== 'hour' ? ' · Kattintás egy cellára: lefúrás' : ''}
-              </span>
-            </div>
-            <Heatmap params={baseParams} paramsKey={key} measure={measure} order={order} onDrill={drillTime} focus={focus} onFocus={toggleFocus} />
-          </section>
+          <ChartCard
+            title={`Hőtérkép – ${measure.label} (${measure.unit})`}
+            hint={`A felbontás az időbeli szintet követi${heatmapMode(state.grain) !== 'hour' ? ' · Kattintás egy cellára: lefúrás' : ''}`}
+            pivotable
+          >
+            {(pivot) => <Heatmap params={baseParams} paramsKey={key} measure={measure} order={order} onDrill={drillTime} focus={focus} onFocus={toggleFocus} pivot={pivot} />}
+          </ChartCard>
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Éves összehasonlítás – {measure.label} ({measure.unit})</h2>
-              <span className="muted small">
-                A teljes betöltött időszak, havi bontásban · Kattintás egy évre: kijelölés · Kattintás a grafikonra: lefúrás a hónapba
-              </span>
-            </div>
-            <YearOverYearChart params={baseParams} measure={measure} range={meta.range} order={order} onDrill={drillTime} focus={focus} onFocus={toggleFocus} />
-          </section>
+          <ChartCard
+            title={`Éves összehasonlítás – ${measure.label} (${measure.unit})`}
+            hint="A teljes betöltött időszak, havi bontásban · Kattintás egy évre: kijelölés · Kattintás a grafikonra: lefúrás a hónapba"
+            pivotable
+          >
+            {(pivot) => <YearOverYearChart params={baseParams} measure={measure} range={meta.range} order={order} onDrill={drillTime} focus={focus} onFocus={toggleFocus} pivot={pivot} />}
+          </ChartCard>
 
           <section className="card">
             <div className="card-head">

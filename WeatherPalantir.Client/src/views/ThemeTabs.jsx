@@ -5,6 +5,7 @@ import { useFetch } from '../hooks/useFetch.js';
 import { memberColor } from '../utils/colors.js';
 import { cumulativeCube, deriveCube, hoursOf, summarize } from '../utils/derive.js';
 import { useTheme } from '../utils/theme.js';
+import Card from '../components/ChartCard.jsx';
 import DiurnalChart from '../components/DiurnalChart.jsx';
 import Heatmap, { heatmapMode } from '../components/Heatmap.jsx';
 import MultiMeasureChart from '../components/MultiMeasureChart.jsx';
@@ -22,18 +23,6 @@ const n2 = d3.format(',.2f');
 const p0 = d3.format('.0%');
 const signed = (v) => `${v > 0 ? '+' : ''}${n0(v)}`;
 const show = (v, f, unit) => (v == null ? null : `${f(v)}${unit ? ` ${unit}` : ''}`);
-
-function Card({ title, hint, children }) {
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>{title}</h2>
-        {hint && <span className="muted small">{hint}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 /** A fül paramétereinek megjelenítése a fenti térképen (a térkép az elsődleges paramétert követi). */
 function MapLinks({ ctx, keys, children }) {
@@ -111,17 +100,17 @@ export function SolarTab({ ctx }) {
         {series.error && <div className="alert error">{series.error.message}</div>}
         <TimeSeriesChart cube={energyCube} loading={series.loading} measure={SOLAR_ENERGY} {...seriesProps(ctx)} />
       </Card>
-      <Card title="A napsugárzás átlagos napi alakulása (W/m²)" hint="A kijelölt időszak óránkénti átlagai · globál-, direkt és szórt sugárzás">
-        <DiurnalChart {...cubeProps(ctx)} paramsKey={ctx.paramsKey} defs={[ghi, byKey.directNormalIrradiance, byKey.diffuseHorizontalIrradiance]} />
+      <Card title="A napsugárzás átlagos napi alakulása (W/m²)" hint="A kijelölt időszak óránkénti átlagai · globál-, direkt és szórt sugárzás" pivotable>
+        {(pivot) => <DiurnalChart {...cubeProps(ctx)} paramsKey={ctx.paramsKey} defs={[ghi, byKey.directNormalIrradiance, byKey.diffuseHorizontalIrradiance]} pivot={pivot} />}
       </Card>
       <Card title="Besugárzás, felhőzet és hőmérséklet" hint={`Közös időtengely, paraméterenként külön értéktengely${ctx.grain !== 'hour' ? ' · Kattintás: lefúrás' : ''}`}>
         <MultiMeasureChart {...panelProps(ctx)} selected={['shortwaveRadiation', 'cloudCover', 'temperature']} />
       </Card>
-      <Card title={`Hőtérkép – ${ghi.label} (${ghi.unit})`} hint={heatHint(ctx)}>
-        <Heatmap {...cubeProps(ctx)} paramsKey={ctx.paramsKey} measure={ghi} onDrill={ctx.drillTime} />
+      <Card title={`Hőtérkép – ${ghi.label} (${ghi.unit})`} hint={heatHint(ctx)} pivotable>
+        {(pivot) => <Heatmap {...cubeProps(ctx)} paramsKey={ctx.paramsKey} measure={ghi} onDrill={ctx.drillTime} pivot={pivot} />}
       </Card>
-      <Card title={`Évszakos menet – ${ghi.label} (${ghi.unit})`} hint="A teljes betöltött időszak, havi bontásban, évenként">
-        <YearOverYearChart {...cubeProps(ctx)} measure={ghi} range={ctx.meta.range} onDrill={ctx.drillTime} />
+      <Card title={`Évszakos menet – ${ghi.label} (${ghi.unit})`} hint="A teljes betöltött időszak, havi bontásban, évenként" pivotable>
+        {(pivot) => <YearOverYearChart {...cubeProps(ctx)} measure={ghi} range={ctx.meta.range} onDrill={ctx.drillTime} pivot={pivot} />}
       </Card>
     </div>
   );
@@ -194,11 +183,11 @@ export function WindTab({ ctx }) {
       <Card title="Szélsebesség és széllökés" hint={`Közös időtengely${ctx.grain !== 'hour' ? ' · Kattintás: lefúrás a periódusba' : ''}`}>
         <MultiMeasureChart {...panelProps(ctx)} selected={['windSpeed', 'windGusts']} />
       </Card>
-      <Card title={`Hőtérkép – ${speed.label} (${speed.unit})`} hint={heatHint(ctx)}>
-        <Heatmap {...cubeProps(ctx)} paramsKey={ctx.paramsKey} measure={speed} onDrill={ctx.drillTime} />
+      <Card title={`Hőtérkép – ${speed.label} (${speed.unit})`} hint={heatHint(ctx)} pivotable>
+        {(pivot) => <Heatmap {...cubeProps(ctx)} paramsKey={ctx.paramsKey} measure={speed} onDrill={ctx.drillTime} pivot={pivot} />}
       </Card>
-      <Card title={`Évszakos menet – ${speed.label} (${speed.unit})`} hint="A teljes betöltött időszak, havi bontásban, évenként">
-        <YearOverYearChart {...cubeProps(ctx)} measure={speed} range={ctx.meta.range} onDrill={ctx.drillTime} />
+      <Card title={`Évszakos menet – ${speed.label} (${speed.unit})`} hint="A teljes betöltött időszak, havi bontásban, évenként" pivotable>
+        {(pivot) => <YearOverYearChart {...cubeProps(ctx)} measure={speed} range={ctx.meta.range} onDrill={ctx.drillTime} pivot={pivot} />}
       </Card>
     </div>
   );
@@ -261,11 +250,11 @@ export function DroughtTab({ ctx }) {
       <Card title="Csapadék, párolgás és telítési hiány" hint={`Közös időtengely, paraméterenként külön értéktengely${ctx.grain !== 'hour' ? ' · Kattintás: lefúrás' : ''}`}>
         <MultiMeasureChart {...panelProps(ctx)} selected={['precipitation', 'evapotranspiration', 'vapourPressureDeficit']} />
       </Card>
-      <Card title={`Hőtérkép – ${wb.label} (${wb.unit})`} hint={heatHint(ctx)}>
-        <Heatmap {...cubeProps(ctx)} paramsKey={ctx.paramsKey} measure={wb} onDrill={ctx.drillTime} />
+      <Card title={`Hőtérkép – ${wb.label} (${wb.unit})`} hint={heatHint(ctx)} pivotable>
+        {(pivot) => <Heatmap {...cubeProps(ctx)} paramsKey={ctx.paramsKey} measure={wb} onDrill={ctx.drillTime} pivot={pivot} />}
       </Card>
-      <Card title={`Évszakos menet – ${wb.label} (${wb.unit})`} hint="A teljes betöltött időszak, havi bontásban, évenként">
-        <YearOverYearChart {...cubeProps(ctx)} measure={wb} range={ctx.meta.range} onDrill={ctx.drillTime} />
+      <Card title={`Évszakos menet – ${wb.label} (${wb.unit})`} hint="A teljes betöltött időszak, havi bontásban, évenként" pivotable>
+        {(pivot) => <YearOverYearChart {...cubeProps(ctx)} measure={wb} range={ctx.meta.range} onDrill={ctx.drillTime} pivot={pivot} />}
       </Card>
       <Card title={`Éves trend – ${wb.label} (${wb.unit})`} hint="A teljes betöltött időszak, éves bontásban · Kattintás: lefúrás az évre">
         <TrendChart {...cubeProps(ctx)} measure={wb} range={ctx.meta.range} onDrill={ctx.drillTime} />
