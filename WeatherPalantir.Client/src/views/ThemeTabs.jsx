@@ -9,6 +9,7 @@ import Card from '../components/ChartCard.jsx';
 import DiurnalChart from '../components/DiurnalChart.jsx';
 import Heatmap, { heatmapMode } from '../components/Heatmap.jsx';
 import MultiMeasureChart from '../components/MultiMeasureChart.jsx';
+import SolarCalculator from '../components/SolarCalculator.jsx';
 import StatTiles from '../components/StatTiles.jsx';
 import TimeSeriesChart from '../components/TimeSeriesChart.jsx';
 import TrendChart from '../components/TrendChart.jsx';
@@ -99,6 +100,9 @@ export function SolarTab({ ctx }) {
       <Card title="Besugárzott energia periódusonként (kWh/m²)" hint={`${drillHint(ctx)}Húzás: időszak kijelölése`}>
         {series.error && <div className="alert error">{series.error.message}</div>}
         <TimeSeriesChart cube={energyCube} loading={series.loading} measure={SOLAR_ENERGY} {...seriesProps(ctx)} />
+      </Card>
+      <Card title="Elméleti napelemes hozam" hint="Szemléltető, veszteségmentes becslés a kijelölt helyszínek és időszak mért besugárzásából és hőmérsékletéből">
+        <SolarCalculator ctx={ctx} series={series} totals={totals} />
       </Card>
       <Card title="A napsugárzás átlagos napi alakulása (W/m²)" hint="A kijelölt időszak óránkénti átlagai · globál-, direkt és szórt sugárzás" pivotable>
         {(pivot) => <DiurnalChart {...cubeProps(ctx)} paramsKey={ctx.paramsKey} defs={[ghi, byKey.directNormalIrradiance, byKey.diffuseHorizontalIrradiance]} pivot={pivot} />}

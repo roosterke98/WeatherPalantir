@@ -1,5 +1,6 @@
 using System.Data;
 using System.Data.Common;
+using System.Globalization;
 using System.Text;
 using Dapper;
 using Microsoft.EntityFrameworkCore;
@@ -62,29 +63,24 @@ namespace WeatherPalantir.Data
                 }
             }
 
+            // A ténytábla csak helyszín és periódus szerint csoportosul; a tag kulcsa és neve a kis köztes eredményen képződik.
             // Konstans kifejezés (Grain=All, Level=All) nem szerepelhet a GROUP BY-ban.
-            var innerGroup = string.Join(", ", new[] { "f.LocationKey",
-                query.Grain == TimeGrain.All ? null : period,
-                query.Level == GeoLevel.All ? null : memberKey,
-                query.Level == GeoLevel.All ? null : memberName }.Where(x => x is not null));
+            var innerGroup = query.Grain == TimeGrain.All ? "f.LocationKey" : $"f.LocationKey, {period}";
             var outerGroup = (query.Grain, query.Level) switch
             {
                 (TimeGrain.All, GeoLevel.All) => "",
-                (TimeGrain.All, _) => "GROUP BY b.MemberKey, b.MemberName",
+                (TimeGrain.All, _) => $"GROUP BY {memberKey}",
                 (_, GeoLevel.All) => "GROUP BY b.Period",
-                _ => "GROUP BY b.Period, b.MemberKey, b.MemberName"
+                _ => $"GROUP BY b.Period, {memberKey}"
             };
-            // Csoportosítás nélkül is egy sor jön vissza; a nem csoportosított oszlopokat MIN()-nel adjuk vissza.
             var outerSelect = query.Level == GeoLevel.All || query.Grain == TimeGrain.All
-                ? "MIN(b.Period) AS Period, MIN(b.MemberKey) AS MemberKey, MIN(b.MemberName) AS MemberName"
-                : "b.Period, b.MemberKey, b.MemberName";
+                ? $"MIN(b.Period) AS Period, MIN({memberKey}) AS MemberKey, MIN({memberName}) AS MemberName"
+                : $"b.Period, {memberKey} AS MemberKey, MIN({memberName}) AS MemberName";
 
             var sql = $"""
                 WITH b AS (
                     SELECT f.LocationKey,
                            {period} AS Period,
-                           {memberKey} AS MemberKey,
-                           {memberName} AS MemberName,
                            COUNT(*) AS N
                            {inner}
                     {SqlFragments.StarJoin}
@@ -95,6 +91,8 @@ namespace WeatherPalantir.Data
                        COUNT(DISTINCT b.LocationKey) AS LocationCount, SUM(b.N) AS HourCount
                        {outer}
                 FROM b
+                JOIN dm.DimLocation l ON l.LocationKey = b.LocationKey
+                LEFT JOIN dm.DimRegion r ON r.RegionKey = l.RegionKey
                 {outerGroup}
                 HAVING COUNT(*) > 0
                 ORDER BY 1, 3;
@@ -126,7 +124,7 @@ namespace WeatherPalantir.Data
                 rows.Add(new CubeRowDto
                 {
                     Period = r["Period"] as DateTime?,
-                    MemberKey = (string)r["MemberKey"]!,
+                    MemberKey = Convert.ToString(r["MemberKey"], CultureInfo.InvariantCulture)!,
                     MemberName = (string)r["MemberName"]!,
                     LocationCount = Convert.ToInt32(r["LocationCount"]),
                     HourCount = Convert.ToInt32(r["HourCount"]),
@@ -226,20 +224,35 @@ namespace WeatherPalantir.Data
             var (memberKey, memberName) = SqlFragments.MemberExpr(query.Level);
             var bin = $"CAST(FLOOR(CAST({measure.Sql} AS float) / @BinWidth) AS int)";
             // Konstans kifejezés (Level=All) nem szerepelhet a GROUP BY-ban.
-            var group = query.Level == GeoLevel.All ? bin : $"{memberKey}, {memberName}, {bin}";
+            var group = query.Level == GeoLevel.All ? "h.Bin" : $"{memberKey}, h.Bin";
             var sql = $"""
-                SELECT {memberKey} AS MemberKey,
-                       {memberName} AS MemberName,
-                       {bin} AS Bin,
-                       COUNT(*) AS Hours
-                {SqlFragments.StarJoin}
-                {SqlFragments.Where(query, p)} AND {measure.Sql} IS NOT NULL
+                WITH h AS (
+                    SELECT f.LocationKey,
+                           {bin} AS Bin,
+                           COUNT(*) AS Hours
+                    {SqlFragments.StarJoin}
+                    {SqlFragments.Where(query, p)} AND {measure.Sql} IS NOT NULL
+                    GROUP BY f.LocationKey, {bin}
+                )
+                SELECT MIN({memberKey}) AS MemberKey,
+                       MIN({memberName}) AS MemberName,
+                       h.Bin,
+                       SUM(h.Hours) AS Hours
+                FROM h
+                JOIN dm.DimLocation l ON l.LocationKey = h.LocationKey
+                LEFT JOIN dm.DimRegion r ON r.RegionKey = l.RegionKey
                 GROUP BY {group}
                 ORDER BY 1, 3;
                 """;
             var conn = await OpenAsync(ct);
-            var result = await conn.QueryAsync<HistogramRowDto>(new CommandDefinition(sql, p, commandTimeout: 120, cancellationToken: ct));
-            return result.ToList();
+            var raw = await conn.QueryAsync(new CommandDefinition(sql, p, commandTimeout: 120, cancellationToken: ct));
+            return raw.Select(r => (IDictionary<string, object?>)r).Select(r => new HistogramRowDto
+            {
+                MemberKey = Convert.ToString(r["MemberKey"], CultureInfo.InvariantCulture)!,
+                MemberName = (string)r["MemberName"]!,
+                Bin = (int)r["Bin"]!,
+                Hours = Convert.ToInt32(r["Hours"])
+            }).ToList();
         }
 
         public async Task<DataRangeDto> GetDataRangeAsync(CancellationToken ct)

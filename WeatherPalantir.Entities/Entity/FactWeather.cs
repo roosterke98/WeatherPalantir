@@ -12,8 +12,7 @@ namespace WeatherPalantir.Entities.Entity
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public long FactKey { get; set; }
 
-        [StringLength(10)]
-        public string TimeKey { get; set; } = "";
+        public int TimeKey { get; set; }
 
         public int LocationKey { get; set; }
 

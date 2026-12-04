@@ -21,9 +21,9 @@ namespace WeatherPalantir.Data
         public static string PeriodExpr(TimeGrain grain) => grain switch
         {
             TimeGrain.Hour => "t.[Datetime]",
-            TimeGrain.Day => "CAST(t.[Date] AS datetime)",
-            TimeGrain.Month => "CAST(DATEFROMPARTS(t.[Year], t.[Month], 1) AS datetime)",
-            TimeGrain.Year => "CAST(DATEFROMPARTS(t.[Year], 1, 1) AS datetime)",
+            TimeGrain.Day => "t.[Date]",
+            TimeGrain.Month => "DATEFROMPARTS(t.[Year], t.[Month], 1)",
+            TimeGrain.Year => "DATEFROMPARTS(t.[Year], 1, 1)",
             TimeGrain.All => "CAST(NULL AS datetime)",
             // A nap órája egy rögzített napra (2000-01-01) vetítve, így a periódus típusa itt is datetime.
             TimeGrain.HourOfDay => "DATEADD(hour, t.[Hour], CAST('20000101' AS datetime))",
@@ -42,7 +42,7 @@ namespace WeatherPalantir.Data
 
         public static (string Key, string Name) MemberExpr(GeoLevel level) => level switch
         {
-            GeoLevel.Location => ("CAST(l.LocationKey AS nvarchar(20))", LocationNameExpr),
+            GeoLevel.Location => ("l.LocationKey", LocationNameExpr),
             GeoLevel.Locality => ($"CONCAT({CityKeyExpr}, N'|', {LocalityPart})", $"COALESCE(l.Locality, {LocationNameExpr})"),
             GeoLevel.City => (CityKeyExpr, $"COALESCE(l.City, l.Locality, {LocationNameExpr})"),
             GeoLevel.Region => ("COALESCE(CAST(r.RegionKey AS nvarchar(20)), N'0')", "COALESCE(r.RegionName, N'Ismeretlen régió')"),

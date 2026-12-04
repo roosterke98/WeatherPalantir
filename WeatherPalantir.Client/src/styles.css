@@ -499,6 +499,13 @@ input:focus-visible, select:focus-visible, button:focus-visible, li:focus-visibl
 .theme-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 .theme-tools .theme-gap { margin-left: 12px; }
 .wind-grid > .chart-wrap { min-width: 0; }
+.calc-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; margin-bottom: 12px; }
+.calc-advanced { margin-bottom: 12px; }
+.calc-advanced summary { cursor: pointer; font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+.calc-form input[type='number'] { height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); min-width: 0; width: 100%; }
+.calc-form input[aria-invalid='true'] { border-color: #d92d20; }
+.calc-summary { margin: 4px 0 10px; }
+.calc-subtitle { margin-top: 16px; }
 
 /* --- Sorozat kiemelése a jelmagyarázatból --- */
 [data-series] { transition: opacity 0.15s; }

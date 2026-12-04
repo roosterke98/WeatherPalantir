@@ -26,8 +26,6 @@ namespace WeatherPalantir.Data
             // A char / varchar oszlopok nem unicode-osak: így a szűrési paraméter típusa is egyezik az oszlopéval.
             modelBuilder.Entity<DimRegion>().Property(r => r.CountryCode).IsUnicode(false).IsFixedLength();
             modelBuilder.Entity<DimRegion>().Property(r => r.Boundary).HasColumnType("geography");
-            modelBuilder.Entity<DimTime>().Property(t => t.TimeKey).IsUnicode(false);
-            modelBuilder.Entity<FactWeather>().Property(f => f.TimeKey).IsUnicode(false);
 
             modelBuilder.Entity<DimLocation>()
                 .HasOne(l => l.Region)

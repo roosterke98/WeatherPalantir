@@ -8,8 +8,8 @@ namespace WeatherPalantir.Entities.Entity
     public class DimTime
     {
         [Key]
-        [StringLength(10)]
-        public string TimeKey { get; set; } = "";
+        [DatabaseGenerated(DatabaseGeneratedOption.None)]
+        public int TimeKey { get; set; }
 
         [Column(TypeName = "datetime")]
         public DateTime Datetime { get; set; }
