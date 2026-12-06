@@ -11,7 +11,6 @@ namespace WeatherPalantir.Entities.Dto.Location
         public string? RegionName { get; set; }
         public string? CountryCode { get; set; }
         public string? CountryName { get; set; }
-        public bool IsActive { get; set; }
         public string? Locality { get; set; }
         public string? City { get; set; }
     }

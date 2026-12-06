@@ -62,7 +62,7 @@ export default function ChoroplethMap({
 
   // A térkép alatti jelmagyarázat: az aktuális periódusban előforduló viszonyok a pontos megnevezéssel.
   const symbolItems = useMemo(() => {
-    const shown = locations.filter((l) => l.isActive && symbolByLocation.has(String(l.locationKey)));
+    const shown = locations.filter((l) => symbolByLocation.has(String(l.locationKey)));
     return d3
       .groups(shown, (l) => symbolByLocation.get(String(l.locationKey)))
       .map(([code, ls]) => ({ code, count: ls.length, name: ls.length === 1 ? ls[0].name : null }))
@@ -152,7 +152,7 @@ export default function ChoroplethMap({
     const anchor = (row) => {
       if (pointLevel) {
         // Város / település esetén a hozzá tartozó helyszínek vetített pontjainak súlypontja.
-        const pts = locations.filter((l) => l.isActive && memberKeyOf(l, level) === row.memberKey).map((l) => projection([l.longitude, l.latitude]));
+        const pts = locations.filter((l) => memberKeyOf(l, level) === row.memberKey).map((l) => projection([l.longitude, l.latitude]));
         return pts.length ? [d3.mean(pts, (p) => p[0]), d3.mean(pts, (p) => p[1])] : null;
       }
       const feats = geo.features.filter((f) =>
@@ -187,7 +187,7 @@ export default function ChoroplethMap({
     const locs = svg
       .select('g.locations')
       .selectAll('g.loc')
-      .data(locations.filter((l) => l.isActive), (l) => l.locationKey)
+      .data(locations, (l) => l.locationKey)
       .join((enter) => {
         const g = enter.append('g');
         g.append('circle').attr('class', 'loc-halo').attr('mask', 'url(#loc-fade)');
@@ -245,7 +245,7 @@ export default function ChoroplethMap({
     // --- Szélirány: a helyszínek pontjaiból a fújás irányába áramló nyilak (a pontok felett) ---
     // A nagyobb szélsebesség hosszabb és gyorsabb áramlást jelent.
     const strength = d3.scaleSqrt([0, maxWind], [0, 1]).clamp(true);
-    const winds = locations.filter((l) => l.isActive && windByLocation.get(String(l.locationKey))?.windDirection != null);
+    const winds = locations.filter((l) => windByLocation.get(String(l.locationKey))?.windDirection != null);
     const windOf = (l) => windByLocation.get(String(l.locationKey));
     svg
       .select('g.winds')
@@ -262,7 +262,7 @@ export default function ChoroplethMap({
     svg
       .select('g.symbols')
       .selectAll('g.wx')
-      .data(locations.filter((l) => l.isActive && symbolByLocation.has(String(l.locationKey))), (l) => l.locationKey)
+      .data(locations.filter((l) => symbolByLocation.has(String(l.locationKey))), (l) => l.locationKey)
       .join('g')
       .attr('class', 'wx')
       .attr('transform', (l) => {

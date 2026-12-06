@@ -37,7 +37,6 @@ namespace WeatherPalantir.Logic
                             RegionName = l.Region!.RegionName,
                             CountryCode = l.Region!.CountryCode,
                             CountryName = l.Region!.CountryName,
-                            IsActive = l.IsActive,
                             Locality = l.Locality,
                             City = l.City
                         };

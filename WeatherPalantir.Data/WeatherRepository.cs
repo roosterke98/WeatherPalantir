@@ -10,7 +10,7 @@ using WeatherPalantir.Entities.Helpers;
 namespace WeatherPalantir.Data
 {
     /// <summary>
-    /// A ténytáblán (dm.FactWeather, ~2,5 millió sor) futó aggregáló, OLAP-jellegű lekérdezések.
+    /// A ténytáblán futó aggregáló, OLAP-jellegű lekérdezések.
     /// Ezek dinamikus (a kért mérőszámoktól és szintektől függő) GROUP BY lekérdezések, ezért natív SQL-ként
     /// futnak (Dapper) a <see cref="WeatherContext"/> kapcsolatán; a dimenziók és a meta táblák a Logic rétegben LINQ-val kérdezhetők le.
     /// </summary>

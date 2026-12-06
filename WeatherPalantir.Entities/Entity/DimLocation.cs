@@ -22,8 +22,6 @@ namespace WeatherPalantir.Entities.Entity
 
         public int? RegionKey { get; set; }
 
-        public bool IsActive { get; set; }
-
 
         [StringLength(200)]
         public string? Locality { get; set; }

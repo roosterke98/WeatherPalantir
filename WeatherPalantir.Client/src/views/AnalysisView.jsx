@@ -38,6 +38,7 @@ const TABS = [
 ];
 
 const NO_FEATURES = [];
+const NO_SECONDARY = new Set(['rain', 'snowfall']);
 
 /**
  * Az elsődleges paraméterhez illő kiegészítő ábra a „Paraméter elemzése” fülön:
@@ -120,10 +121,10 @@ export default function AnalysisView({ meta }) {
   }, []);
 
   // Másodlagos paraméter csak olyan lehet, amely vizuálisan nem takarja az elsődlegeset:
-  // színezés (fill) mellé jel (glyph: irányvonal, buborék), jel mellé színezés.
+  // színezés (fill) mellé jel (glyph: irányvonal, buborék), jel mellé színezés. Eső és hóesés nem választható.
   const primaryEncoding = measure.mapEncodings.includes('fill') ? 'fill' : 'glyph';
   const secondaryOptions = [...meta.measures, ...meta.mapSymbols].filter(
-    (m) => m.key !== measure.key && m.mapEncodings.includes(primaryEncoding === 'fill' ? 'glyph' : 'fill'),
+    (m) => m.key !== measure.key && !NO_SECONDARY.has(m.key) && m.mapEncodings.includes(primaryEncoding === 'fill' ? 'glyph' : 'fill'),
   );
   const secondary = state.secondaryOn ? secondaryOptions.find((m) => m.key === state.secondary) ?? secondaryOptions[0] : null;
 
@@ -206,7 +207,7 @@ export default function AnalysisView({ meta }) {
   }, [geoFeatures, meta.locations, state.mapCountries, focusCountry, focusRegion]);
 
   // Helyszínek kijelölése: a térkép kijelölő módjában és a grafikonok helyszínválasztójában ugyanaz a halmaz.
-  const pickable = useMemo(() => visibleGeo.locations.filter((l) => l.isActive).sort((a, b) => a.locationKey - b.locationKey), [visibleGeo]);
+  const pickable = useMemo(() => [...visibleGeo.locations].sort((a, b) => a.locationKey - b.locationKey), [visibleGeo]);
   const toggleLocations = (keys) => dispatch({ type: 'toggleLocations', keys });
   const highlightedRegions = useMemo(
     () => [...new Set([...state.regions, ...meta.locations.filter((l) => state.locations.includes(l.locationKey)).map((l) => l.regionKey)])],

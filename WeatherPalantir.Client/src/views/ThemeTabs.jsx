@@ -9,7 +9,7 @@ import Card from '../components/ChartCard.jsx';
 import DiurnalChart from '../components/DiurnalChart.jsx';
 import Heatmap, { heatmapMode } from '../components/Heatmap.jsx';
 import MultiMeasureChart from '../components/MultiMeasureChart.jsx';
-import SolarCalculator from '../components/SolarCalculator.jsx';
+import SolarCalculator, { DEFAULTS as PANEL_DEFAULTS, kwpOf, useTemperatureFactors } from '../components/SolarCalculator.jsx';
 import StatTiles from '../components/StatTiles.jsx';
 import TimeSeriesChart from '../components/TimeSeriesChart.jsx';
 import TrendChart from '../components/TrendChart.jsx';
@@ -65,12 +65,12 @@ const heatHint = (ctx) => `A felbontás az időbeli szintet követi${heatmapMode
 
 /* ------------------------------------------------------------------ Napenergia */
 
-/** A rendszer teljesítménytényezője (performance ratio) a becsült fotovoltaikus hozamhoz. */
-const PERFORMANCE_RATIO = 0.8;
 const SOLAR_ENERGY = { key: 'solarEnergy', label: 'Besugárzott energia', unit: 'kWh/m²', chart: 'bar' };
 
 export function SolarTab({ ctx }) {
   const { byKey, focus } = ctx;
+  const [panel, setPanel] = useState(PANEL_DEFAULTS);
+  const model = useTemperatureFactors(ctx, panel);
   const totals = useTotals(ctx, ['shortwaveRadiation', 'directNormalIrradiance', 'diffuseHorizontalIrradiance', 'cloudCover']);
   const series = useFetch((signal) => api.cube({ ...ctx.params, measures: ['shortwaveRadiation'] }, signal), [ctx.paramsKey]);
   // Az átlagos besugárzás (W/m²) és az órák számának szorzata a vízszintes felületre jutó energia (kWh/m²).
@@ -81,12 +81,21 @@ export function SolarTab({ ctx }) {
 
   const energy = summarize(totals.members, focus, (m) => (m.v.shortwaveRadiation == null ? null : (m.v.shortwaveRadiation * hoursOf(m.row)) / 1000));
   const daily = summarize(totals.members, focus, (m) => (m.v.shortwaveRadiation == null ? null : (m.v.shortwaveRadiation * 24) / 1000));
+  const kwp = kwpOf(panel);
+  const specific = summarize(totals.members, focus, (m) =>
+    m.v.shortwaveRadiation == null ? null : ((m.v.shortwaveRadiation * hoursOf(m.row)) / 1000) * (model.factors.get(m.key) ?? 1),
+  );
   const diffuse = summarize(totals.members, focus, (m) => (m.v.shortwaveRadiation ? m.v.diffuseHorizontalIrradiance / m.v.shortwaveRadiation : null));
   const cloud = summarize(totals.members, focus, (m) => m.v.cloudCover);
   const tiles = [
     { label: 'Besugárzott energia az időszakban', value: show(energy.value, n0, 'kWh/m²'), sub: energy.scope, hint: 'A globálsugárzás (GHI) időbeli összege vízszintes felületre' },
     { label: 'Napi átlagos besugárzás', value: show(daily.value, n2, 'kWh/m²'), sub: 'egyben a csúcs-napórák száma naponta' },
-    { label: 'Becsült napelemes hozam', value: show(energy.value == null ? null : energy.value * PERFORMANCE_RATIO, n0, 'kWh/kWp'), sub: `${p0(PERFORMANCE_RATIO)} rendszerhatásfokkal, vízszintes síkra` },
+    {
+      label: `Elméleti termelés (${n2(kwp)} kWp)`,
+      value: Number.isFinite(kwp) ? show(specific.value == null ? null : specific.value * kwp, n0, 'kWh') : null,
+      sub: specific.value == null ? null : `${n0(specific.value)} kWh/kWp · a lenti kalkulátor rendszerével`,
+      hint: 'Ugyanaz a számítás, mint az elméleti napelemes hozam kalkulátorban: besugárzás × beépített teljesítmény × hőmérsékleti tényező',
+    },
     { label: 'Szórt sugárzás aránya', value: show(diffuse.value, p0), sub: 'DHI / GHI – a magasabb érték felhősebb időt jelez' },
     { label: 'Átlagos felhőzet', value: show(cloud.value, n0, '%'), sub: cloud.scope },
   ];
@@ -96,13 +105,13 @@ export function SolarTab({ ctx }) {
     <div role="tabpanel" aria-label="Napenergia">
       <MapLinks ctx={ctx} keys={['shortwaveRadiation', 'directNormalIrradiance', 'diffuseHorizontalIrradiance', 'cloudCover']} />
       {totals.error && <div className="alert error">{totals.error.message}</div>}
-      <StatTiles items={tiles} loading={totals.loading} />
+      <StatTiles items={tiles} loading={totals.loading || model.loading} />
       <Card title="Besugárzott energia periódusonként (kWh/m²)" hint={`${drillHint(ctx)}Húzás: időszak kijelölése`}>
         {series.error && <div className="alert error">{series.error.message}</div>}
         <TimeSeriesChart cube={energyCube} loading={series.loading} measure={SOLAR_ENERGY} {...seriesProps(ctx)} />
       </Card>
       <Card title="Elméleti napelemes hozam" hint="Szemléltető, veszteségmentes becslés a kijelölt helyszínek és időszak mért besugárzásából és hőmérsékletéből">
-        <SolarCalculator ctx={ctx} series={series} totals={totals} />
+        <SolarCalculator ctx={ctx} series={series} totals={totals} panel={panel} setPanel={setPanel} model={model} />
       </Card>
       <Card title="A napsugárzás átlagos napi alakulása (W/m²)" hint="A kijelölt időszak óránkénti átlagai · globál-, direkt és szórt sugárzás" pivotable>
         {(pivot) => <DiurnalChart {...cubeProps(ctx)} paramsKey={ctx.paramsKey} defs={[ghi, byKey.directNormalIrradiance, byKey.diffuseHorizontalIrradiance]} pivot={pivot} />}

@@ -20,19 +20,18 @@ namespace WeatherPalantir.Endpoint
             builder.Services.AddProblemDetails();
             builder.Services.AddMemoryCache();
 
-            // Adatelérési réteg: a meglévő adattárház leképezése (a sémát az ETL kezeli, ezért nincs migráció).
+            
             builder.Services.AddDbContext<WeatherContext>(opt =>
             {
                 opt
                 .UseSqlServer(builder.Configuration.GetConnectionString("Weather") ?? throw new Exception("Weather connection string not found in appsettings.json"),
                     sql => sql.UseNetTopologySuite())
-                // Az alkalmazás szinte csak olvas, ezért a változáskövetés alapból ki van kapcsolva.
                 .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
             });
             builder.Services.AddTransient(typeof(Repository<>));
             builder.Services.AddTransient<WeatherRepository>();
 
-            // Üzleti logika
+            
             builder.Services.AddTransient<DimensionLogic>();
             builder.Services.AddTransient<RegionGeoJsonLogic>();
             builder.Services.AddTransient<NewLocationLogic>();
@@ -62,7 +61,6 @@ namespace WeatherPalantir.Endpoint
 
             app.UseCors("frontend");
 
-            // A lebuildelt React alkalmazás (npm run build → wwwroot) kiszolgálása.
             app.UseDefaultFiles();
             app.UseStaticFiles();
 

@@ -47,8 +47,8 @@ export function createInitialState(meta) {
   const histMax = parsePeriod(meta.range.historicalMax ?? meta.range.max ?? new Date());
   const from = toIsoDate(d3.timeDay.offset(histMax, -30));
   const to = toIsoDate(max);
-  // Alapból egy ország látszik: a legkorábban felvett aktív helyszín országa.
-  const first = [...meta.locations].filter((l) => l.isActive).sort((a, b) => a.locationKey - b.locationKey)[0];
+  // Alapból egy ország látszik: a legkorábban felvett helyszín országa.
+  const first = [...meta.locations].sort((a, b) => a.locationKey - b.locationKey)[0];
   const mapCountries = [first?.countryCode ?? availableCountries(meta)[0]?.code].filter(Boolean);
   return {
     from,

@@ -54,7 +54,7 @@ namespace WeatherPalantir.Data
         /// <summary>A szeletelés / kockázás szűrőfeltételei (WHERE).</summary>
         public static string Where(CubeQuery q, DynamicParameters p)
         {
-            var sb = new StringBuilder("WHERE t.[Datetime] >= @From AND t.[Datetime] < @ToExclusive AND l.IsActive = 1");
+            var sb = new StringBuilder("WHERE t.[Datetime] >= @From AND t.[Datetime] < @ToExclusive");
             p.Add("From", q.From.Date);
             p.Add("ToExclusive", q.To.Date.AddDays(1));
 

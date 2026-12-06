@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import * as d3 from 'd3';
 import { api } from '../api.js';
 import { useFetch } from '../hooks/useFetch.js';
 import { deriveCube, hoursOf } from '../utils/derive.js';
 import TimeSeriesChart from './TimeSeriesChart.jsx';
 
-const DEFAULTS = { power: 440, efficiency: 22.5, count: 12, tempCoef: -0.3, noct: 43 };
+export const DEFAULTS = { power: 440, efficiency: 22.5, count: 12, tempCoef: -0.3, noct: 43 };
 
 const BASIC = [
   { key: 'power', label: 'Egy panel teljesítménye', unit: 'Wp', min: 50, max: 800, step: 5 },
@@ -40,18 +40,14 @@ function temperatureFactor(hours, panel) {
   return total ? weighted / total : 1;
 }
 
-/** Elméleti, veszteségmentes napelemes hozam a kijelölt időszakra és tagokra a mért besugárzás és hőmérséklet alapján. */
-export default function SolarCalculator({ ctx, series, totals }) {
-  const [panel, setPanel] = useState(DEFAULTS);
+export const kwpOf = (panel) => (panel.power * panel.count) / 1000;
+
+/** A tagonkénti hőmérsékleti tényező; a napenergia fül KPI-csempéje és a kalkulátor közösen használja. */
+export function useTemperatureFactors(ctx, panel) {
   const diurnal = useFetch(
     (signal) => api.cube({ ...ctx.params, grain: 'hourOfDay', measures: ['shortwaveRadiation', 'temperature'] }, signal),
     [ctx.paramsKey],
   );
-
-  const valid = FIELDS.every((f) => Number.isFinite(panel[f.key]) && panel[f.key] >= f.min && panel[f.key] <= f.max);
-  const kwp = (panel.power * panel.count) / 1000;
-  const area = (panel.power / (panel.efficiency * 10)) * panel.count;
-
   const factors = useMemo(() => {
     const byMember = d3.group((diurnal.data?.rows ?? []).filter((r) => r.period), (r) => r.memberKey);
     return new Map(
@@ -61,6 +57,15 @@ export default function SolarCalculator({ ctx, series, totals }) {
       ]),
     );
   }, [diurnal.data, panel]);
+  return { factors, loading: diurnal.loading, error: diurnal.error };
+}
+
+/** Elméleti, veszteségmentes napelemes hozam a kijelölt időszakra és tagokra a mért besugárzás és hőmérséklet alapján. */
+export default function SolarCalculator({ ctx, series, totals, panel, setPanel, model }) {
+  const { factors } = model;
+  const valid = FIELDS.every((f) => Number.isFinite(panel[f.key]) && panel[f.key] >= f.min && panel[f.key] <= f.max);
+  const kwp = kwpOf(panel);
+  const area = (panel.power / (panel.efficiency * 10)) * panel.count;
 
   const rows = useMemo(
     () =>
@@ -108,7 +113,7 @@ export default function SolarCalculator({ ctx, series, totals }) {
       />
     </label>
   );
-  const loading = totals.loading || diurnal.loading;
+  const loading = totals.loading || model.loading;
   const regional = ctx.params.level && ctx.params.level !== 'location';
 
   return (
@@ -124,7 +129,7 @@ export default function SolarCalculator({ ctx, series, totals }) {
           <p className="calc-summary">
             Beépített teljesítmény: <strong>{n2(kwp)} kWp</strong> · Panelfelület: <strong>{n1(area)} m²</strong>
           </p>
-          {diurnal.error && <div className="alert error">{diurnal.error.message}</div>}
+          {model.error && <div className="alert error">{model.error.message}</div>}
           <div className="table-scroll">
             <table className="data-table">
               <thead>

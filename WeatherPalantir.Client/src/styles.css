@@ -27,28 +27,6 @@
   background: var(--page);
 }
 
-/* Sötét téma: a háttér RGB(27, 35, 80), a felületek ugyanennek a navy árnyalatnak világosabb lépcsői. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --page: rgb(27, 35, 80);
-  --surface: #232c5e;
-  --surface-2: #2c366c;
-  --text: #f0f1f8;
-  --text-2: #c5c9e2;
-  --muted: #959bc2;
-  --grid: #343e74;
-  --axis: #4a548c;
-  --border: rgba(255, 255, 255, 0.12);
-  --accent: #5b9cf0;
-  --accent-weak: #2a4a8f;
-  --map-nodata: #3a4479;
-  --map-stroke: #232c5e;
-  --success-text: #3ccf3c;
-  --critical: #ef6b6b;
-  --forecast: rgba(91, 156, 240, 0.1);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); }
 button, input, select { font: inherit; color: inherit; }
@@ -389,7 +367,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, li:focus-visibl
 .loc { cursor: pointer; }
 .loc-halo { r: var(--halo); fill: var(--text); opacity: 0.9; transition: r 0.15s ease, opacity 0.15s ease; }
 /* Sötét témákban a színezett régiók világosak, ezért ott az udvar a sötét felületszínt kapja. */
-:root[data-theme='dark'] .loc-halo, :root[data-theme='dusk'] .loc-halo { fill: var(--surface); }
+:root[data-theme='dusk'] .loc-halo { fill: var(--surface); }
 .loc.selected .loc-halo { fill: var(--accent); }
 .loc:hover .loc-halo { r: var(--halo-hover); opacity: 1; }
 .loc:hover .location { stroke: var(--accent); stroke-width: 3; }
@@ -566,8 +544,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, li:focus-visibl
 .wx-snow line { stroke: #5b9cf0; stroke-width: 1.2; stroke-linecap: round; }
 .wx-fog { stroke: #8f949b; stroke-width: 2; stroke-linecap: round; }
 .wx-bolt { fill: #f5b400; stroke: #b07f00; stroke-width: 0.6; }
-:root[data-theme='dark'] .wx-cloud, :root[data-theme='dusk'] .wx-cloud { fill: #e6e9ef; stroke: #aeb5c2; }
-:root[data-theme='dark'] .wx-cloud.back, :root[data-theme='dusk'] .wx-cloud.back { fill: #b9c0cc; }
+:root[data-theme='dusk'] .wx-cloud { fill: #e6e9ef; stroke: #aeb5c2; }
+:root[data-theme='dusk'] .wx-cloud.back { fill: #b9c0cc; }
 .wx-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; font-size: 12px; }
 .wx-item { display: inline-flex; align-items: center; gap: 4px; }
 .wx-item b { font-weight: 600; }
